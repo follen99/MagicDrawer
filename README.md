@@ -1,6 +1,6 @@
 # MagicDrawer
 
-**▶ Try it: [follen99.github.io/MagicDrawer](https://follen99.github.io/MagicDrawer/)** · version 1.1.0
+**▶ Try it: [follen99.github.io/MagicDrawer](https://follen99.github.io/MagicDrawer/)** · version 1.2.0
 
 Design cardboard drawer dividers held together by 3D-printed connectors. MagicDrawer works out which connectors you need, generates their STL files and tells you exactly which cardboard strips to cut, and from which sheet.
 
@@ -8,7 +8,25 @@ Everything runs in your browser: no server, no account, no data sent anywhere. T
 
 ![Overview of the editor](docs/screenshots/01-overview.png)
 
-## Quick guide
+Two tabs at the top choose what you want to do:
+- **Progetta il cassetto:** design the whole drawer layout (the guide below).
+- **Solo connettori:** just download the connectors, without entering any drawer measurements.
+
+## Just the connectors (Solo connettori)
+
+Use this tab when you already know how you'll cut the cardboard and only need the printed parts. You can also open it directly at [follen99.github.io/MagicDrawer/#connettori](https://follen99.github.io/MagicDrawer/#connettori).
+
+1. Set the **slot width** to your cardboard: a bit less than its thickness, so it press-fits. Not sure? Download the slot **tester** first. The other connector parameters (depth, base, arm length, walls from your slicer settings, fillets) are the same as in the project, and changing them in one tab changes them in the other.
+2. Download what you need:
+   - **Scarica STL** under the **X**, **T** or **L** preview: one connector.
+   - **Scarica i file separati:** the three connectors, one file each.
+   - **Scarica tutti insieme (un unico STL):** a single file with the connectors side by side, ready for the print bed. Choose how many of each with the **nel file unico** counters (0 leaves a type out). The app tells you the plate size and warns you if it doesn't fit on a 256 mm bed.
+
+The 3D previews and sizes update as you move the sliders.
+
+![Just the connectors](docs/screenshots/09-connectors-only.png)
+
+## Quick guide (Progetta il cassetto)
 
 ### 1. Set the parameters (left panel)
 
@@ -81,6 +99,10 @@ The project is saved automatically in your browser. Use **Salva progetto / Apri 
 It's a static site: `index.html` plus the `vendor/` folder, which contains the [manifold-3d](https://github.com/elalish/manifold) geometry engine (Apache-2.0). If `vendor/` is missing, the engine is loaded from jsDelivr. To run it locally, serve the folder with any static server, for example `python3 -m http.server`. Opening the file directly doesn't work, because the browser won't load ES modules and WASM from `file://`.
 
 ## Changelog
+
+### 1.2.0
+- New **Solo connettori** tab: download the X, T and L connectors one by one, as separate files, or all in a single STL laid out for the print bed, with a quantity for each. No drawer measurements needed, and the 3D previews update live. It opens directly at `#connettori`.
+- The connector parameters are shared between the two tabs.
 
 ### 1.1.0
 - The **+ Divisore** buttons work on the selection: inside the selected compartment only, or wall to wall when you click outside the drawer.

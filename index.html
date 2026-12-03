@@ -129,6 +129,36 @@ footer{padding:10px 20px 30px;color:var(--ink3);font-size:12px}
 #editor .drawer.sel{stroke:var(--sel);stroke-width:2.5px}
 #editor .hit{cursor:move}
 #editor .node{cursor:move}
+/* schede modalità */
+.modes{display:flex;flex-wrap:wrap;gap:10px;padding:14px 20px 0}
+.modes button{display:flex;align-items:center;gap:11px;padding:10px 16px;border-radius:12px;white-space:normal;text-align:left;min-width:250px}
+.modes button svg{flex:none;width:30px;height:30px;color:var(--ink3)}
+.modes button b{display:block;font-size:14.5px}
+.modes button small{display:block;font-size:12px;color:var(--ink3);margin-top:1px}
+.modes button[aria-selected=true]{border-color:var(--acc);background:var(--acc-bg);box-shadow:inset 0 0 0 1px var(--acc)}
+.modes button[aria-selected=true] b,.modes button[aria-selected=true] svg{color:var(--acc)}
+.modes .new{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#fff;background:var(--cX);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+#conn-mode{display:none;padding:16px 20px}
+body.mode-conn #conn-mode{display:block}
+body.mode-conn main,body.mode-conn #results,body.mode-conn .proj-only{display:none!important}
+.cm-grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:800px){.cm-grid{grid-template-columns:1fr}.cm-grid>aside{order:2}#conn-mode{padding:12px}}
+.cm-steps{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0;padding:0;list-style:none;font-size:13px;color:var(--ink2)}
+.cm-steps b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#fff;font-size:11.5px;margin-right:6px}
+.cm-cards{margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.cm-cards .conn-card{display:flex;flex-direction:column}
+.cm-cards .conn-card.busy canvas{opacity:.45}
+.cm-cards h3{display:flex;align-items:center;gap:8px;font-size:15px}
+.cm-cards h3 .tag{padding:1px 8px}
+.cm-cards .desc{font-size:12.5px;color:var(--ink2);margin:2px 0 6px}
+.cm-cards .row{margin-top:auto;padding-top:10px;align-items:center;justify-content:space-between}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+.qty button{border:0;border-radius:0;padding:4px 10px;font-size:15px;line-height:1}
+.qty input{width:42px;border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);border-radius:0;text-align:center;padding:4px 2px;-moz-appearance:textfield;appearance:textfield}
+.qty input::-webkit-inner-spin-button{display:none}
+.qty-l{font-size:12px;color:var(--ink3);margin-right:6px}
+.cm-actions{margin-top:12px}
+.cm-actions .row{margin-top:0;align-items:center}
 
 @media print{header .hdr-actions,main,#confirm-bar,footer,button{display:none!important}#results{padding:0}.card{border:0}}
 </style>
@@ -142,13 +172,24 @@ footer{padding:10px 20px 30px;color:var(--ink3);font-size:12px}
   <div class="hdr-actions">
     <button id="b-undo" title="Annulla (Ctrl+Z)">↶ Annulla</button>
     <button id="b-redo" title="Ripeti (Ctrl+Y)">↷ Ripeti</button>
-    <button id="b-example">Esempio</button>
-    <button id="b-new">Nuovo vuoto</button>
-    <button id="b-export">Salva progetto</button>
-    <button id="b-import">Apri progetto</button>
+    <button id="b-example" class="proj-only">Esempio</button>
+    <button id="b-new" class="proj-only">Nuovo vuoto</button>
+    <button id="b-export" class="proj-only">Salva progetto</button>
+    <button id="b-import" class="proj-only">Apri progetto</button>
     <input type="file" id="f-import" accept=".json,application/json" hidden>
   </div>
 </header>
+
+<nav class="modes" role="tablist" aria-label="Modalità">
+  <button role="tab" data-mode="project" aria-selected="true">
+    <svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="24" height="20" rx="2"/><path d="M12 5v20M12 14h15"/></svg>
+    <span><b>Progetta il cassetto</b><small>Scomparti, pezzi di cartone, piano di taglio e connettori</small></span>
+  </button>
+  <button role="tab" data-mode="conn" aria-selected="false">
+    <svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 3h8v8h8v8h-8v8h-8v-8H3v-8h8z" stroke-linejoin="round"/><path d="M15 6v18M6 15h18" stroke-width="1.4" stroke-dasharray="2 2"/></svg>
+    <span><b>Solo connettori<span class="new">nuovo</span></b><small>Scarica gli STL di X, T e L senza misurare il cassetto</small></span>
+  </button>
+</nav>
 
 <main>
   <!-- PARAMETRI -->
@@ -189,6 +230,35 @@ footer{padding:10px 20px 30px;color:var(--ink3);font-size:12px}
 </main>
 
 <section id="results" hidden></section>
+
+<!-- SOLO CONNETTORI -->
+<section id="conn-mode" role="tabpanel" aria-label="Solo connettori">
+  <div class="cm-grid">
+    <aside class="card">
+      <h2>Parametri dei connettori</h2>
+      <p class="hint" style="margin:-4px 0 4px">Valgono per tutti e tre i connettori, e anche per il progetto del cassetto.</p>
+      <div id="cm-params"></div>
+    </aside>
+    <div>
+      <div class="card">
+        <ol class="cm-steps">
+          <li><b>1</b>Regola la <strong>larghezza fessura</strong> sul tuo cartone: un po' meno dello spessore, così entra a pressione.</li>
+          <li><b>2</b>Scarica il connettore che ti serve, oppure tutti insieme in un unico file.</li>
+        </ol>
+      </div>
+      <div class="conn-grid cm-cards" id="cm-cards"></div>
+      <div class="card cm-actions">
+        <div class="row">
+          <button class="primary" id="cm-plate">Scarica tutti insieme (un unico STL)</button>
+          <button id="cm-all">Scarica i file separati</button>
+          <button id="cm-tester">Scarica il tester della fessura</button>
+        </div>
+        <div class="msg ok" id="cm-plate-info" style="margin-top:10px"></div>
+        <p class="hint" id="cm-tips" style="margin:6px 0 0"></p>
+      </div>
+    </div>
+  </div>
+</section>
 <footer>Tutto avviene nel browser: nessun dato viene inviato. Il progetto si salva da solo in questo browser. Motore geometrico: <a href="https://github.com/elalish/manifold" target="_blank" rel="noopener">manifold-3d</a>.</footer>
 
 <script>
@@ -300,7 +370,33 @@ function stlBinary(mesh, name) {
   return buf;
 }
 
-if (typeof module !== 'undefined') module.exports = { buildConnector, buildTester, stlBinary };
+// Piatto unico: dispone più pezzi affiancati a righe (larghezza massima maxW) e li unisce in un solo mesh.
+// list: [{ mesh, qty }] -> { mesh, size:[w, d, h], count }
+function plateMesh(list, { maxW = 230, gap = 5 } = {}) {
+  const placed = []; let x = 0, y = 0, rowD = 0, W = 0;
+  for (const { mesh, qty } of list) {
+    const v = mesh.vert; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = 0;
+    for (let i = 0; i < v.length; i += 3) { x0 = Math.min(x0, v[i]); x1 = Math.max(x1, v[i]); y0 = Math.min(y0, v[i + 1]); y1 = Math.max(y1, v[i + 1]); z1 = Math.max(z1, v[i + 2]); }
+    const w = x1 - x0, d = y1 - y0;
+    for (let q = 0; q < qty; q++) {
+      if (x > 0 && x + w > maxW) { x = 0; y += rowD + gap; rowD = 0; }
+      placed.push({ mesh, dx: x - x0, dy: y - y0, h: z1 });
+      W = Math.max(W, x + w); x += w + gap; rowD = Math.max(rowD, d);
+    }
+  }
+  const D = y + rowD, cx = W / 2, cy = D / 2;
+  let nv = 0, nt = 0; for (const p of placed) { nv += p.mesh.vert.length; nt += p.mesh.tri.length; }
+  const vert = new Float32Array(nv), tri = new Uint32Array(nt);
+  let ov = 0, ot = 0, H = 0;
+  for (const p of placed) {
+    const v = p.mesh.vert, t = p.mesh.tri, base = ov / 3;
+    for (let i = 0; i < v.length; i += 3) { vert[ov + i] = v[i] + p.dx - cx; vert[ov + i + 1] = v[i + 1] + p.dy - cy; vert[ov + i + 2] = v[i + 2]; }
+    for (let i = 0; i < t.length; i++) tri[ot + i] = t[i] + base;
+    ov += v.length; ot += t.length; H = Math.max(H, p.h);
+  }
+  return { mesh: { vert, tri }, size: [W, D, H], count: placed.length };
+}
+
 
 // ===== Modello del progetto e calcoli (puro JS, nessun DOM) =====
 const TYPES_INFO = {
@@ -832,12 +928,12 @@ function lineSegs(st, id) {
   return r;
 }
 
-if (typeof module !== 'undefined') module.exports = { addInRegion, moveSegments, moveNodes, lineObj, lineSegs, addLine, removeLine, cleanup, moveLine, toggleSeg, splitRegion, resizeRegion, addFullLine, minGap, defaultState, emptyState, analyze, groupPieces, packSheets, wallThickness, connParams, axes, frameInset, segKeyV, segKeyH, nodeKey, TYPES_INFO };
+if (typeof module !== 'undefined') module.exports = { buildConnector, buildTester, stlBinary, plateMesh, addInRegion, moveSegments, moveNodes, lineObj, lineSegs, addLine, removeLine, cleanup, moveLine, toggleSeg, splitRegion, resizeRegion, addFullLine, minGap, defaultState, emptyState, analyze, groupPieces, packSheets, wallThickness, connParams, axes, frameInset, segKeyV, segKeyH, nodeKey, TYPES_INFO };
 
 </script>
 <script type="module">
 // ===== Interfaccia =====
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const $ = (s) => document.querySelector(s);
 const fmt = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('it-IT', { maximumFractionDigits: d });
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -853,6 +949,12 @@ let A = null;
 let sel = null;
 const undo = [], redo = [];
 let wasm = null;
+// interfaccia: modalità ('project' | 'conn') e quantità del piatto unico, salvate a parte dal progetto
+const UI_STORE = 'magicdrawer-ui';
+const ui = (() => { try { return JSON.parse(localStorage.getItem(UI_STORE)) || {}; } catch (e) { return {}; } })();
+ui.qty = { X: 1, T: 1, L: 1, ...ui.qty };
+let mode = location.hash === '#connettori' ? 'conn' : location.hash === '#progetto' ? 'project' : ui.mode === 'conn' ? 'conn' : 'project';
+function saveUI() { try { localStorage.setItem(UI_STORE, JSON.stringify({ mode, qty: ui.qty })); } catch (e) { } }
 
 function load() { try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && s.v === 3) return s; } catch (e) { } return null; }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(st)); } catch (e) { } }
@@ -949,10 +1051,17 @@ const PARAMS = [
     { p: 'cut.trim', l: 'Rifilo bordi', min: 0, max: 30, step: 1 },
     { p: 'cut.allowCross', type: 'check', l: 'Se serve, usa anche il verso contrario ai canali' }] },
 ];
-const paramEls = [];
+const paramEls = [], cmParamEls = [];
+// modalità «Solo connettori»: gli stessi parametri dei connettori, senza «Pezzi per giunto»
+const CM_PARAMS = PARAMS.filter(g => g.items.some(it => it.p?.startsWith('conn.')))
+  .map(g => ({ ...g, open: true, items: g.items.filter(it => it.p !== 'conn.perJoint') }));
 function buildParams() {
-  const body = $('#params-body'); body.innerHTML = ''; paramEls.length = 0;
-  for (const grp of PARAMS) {
+  buildParamPanel($('#params-body'), PARAMS, paramEls);
+  if (!cmParamEls.length) buildParamPanel($('#cm-params'), CM_PARAMS, cmParamEls);
+}
+function buildParamPanel(body, groups, els) {
+  body.innerHTML = ''; els.length = 0;
+  for (const grp of groups) {
     const d = document.createElement('details'); if (grp.open) d.open = true;
     d.innerHTML = `<summary>${grp.g}</summary>`;
     for (const it of grp.items) {
@@ -988,7 +1097,7 @@ function buildParams() {
         el.update = () => { el.setVal(getPath(st, it.p)); if (typeof it.max === 'function') el.setRange(it.min, it.max()); };
       }
       el.show = it.show;
-      d.appendChild(el); paramEls.push(el);
+      d.appendChild(el); els.push(el);
     }
     body.appendChild(d);
   }
@@ -1019,7 +1128,7 @@ function clampLines(s) {
   }
 }
 function renderParams(full = true) {
-  for (const el of paramEls) {
+  for (const el of [...paramEls, ...cmParamEls]) {
     if (el.show) el.style.display = el.show() ? '' : 'none';
     el.update && el.update(full);
   }
@@ -1350,6 +1459,7 @@ function renderSummary() {
 function renderLive() {
   A = analyze(st);
   renderEditor(); renderSummary(); renderParams(false);
+  if (mode === 'conn') scheduleConn();
 }
 function renderAll() {
   A = analyze(st);
@@ -1357,6 +1467,7 @@ function renderAll() {
   if (sel?.k === 'nodes') { sel.ids = sel.ids.filter(k => A.nodes[k]?.type); if (!sel.ids.length) sel = null; }
   renderParams(); renderEditor(); renderInspector(); renderSummary(); renderToolbar();
   $('#b-undo').disabled = !undo.length; $('#b-redo').disabled = !redo.length;
+  if (mode === 'conn') scheduleConn();
 }
 
 // ---------- risultati ----------
@@ -1492,14 +1603,123 @@ async function confirmAndGenerate() {
   $('#dl-all')?.addEventListener('click', async () => {
     for (const k of used) { download(`Connettore_${k}_${tag}.stl`, stlBinary(built[k].mesh, 'Connettore ' + k)); await new Promise(r => setTimeout(r, 400)); }
   });
-  $('#dl-tester')?.addEventListener('click', () => {
-    const tb = buildTester(wasm, P); download(`Tester_fessura_${fmt(P.slot - 0.5)}-${fmt(P.slot)}-${fmt(P.slot + 0.5)}.stl`.replace(/,/g, '.'), stlBinary(tb.mesh, 'Tester fessura'));
-  });
+  $('#dl-tester')?.addEventListener('click', () => downloadTester(P));
   $('#b-print').addEventListener('click', () => window.print());
   $('#b-csv').addEventListener('click', () => {
     const rows = [['lunghezza_mm', 'altezza_mm', 'quantita', 'dove']].concat(groups.map(g => [g.len, g.h, g.qty, g.names.join(' / ')]));
     download('pezzi_cartone.csv', rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n'), 'text/csv');
   });
+}
+
+const connTag = (P) => `s${P.slot}_w${P.wall.toFixed(2)}`;
+function downloadTester(P) {
+  const tb = buildTester(wasm, P);
+  download(`Tester_fessura_${fmt(P.slot - 0.5)}-${fmt(P.slot)}-${fmt(P.slot + 0.5)}.stl`.replace(/,/g, '.'), stlBinary(tb.mesh, 'Tester fessura'));
+}
+
+// ---------- modalità «Solo connettori» ----------
+const CM_TYPES = ['X', 'T', 'L'];
+const CM_DESC = {
+  X: 'Incrocio: due strisce che si attraversano.',
+  T: 'Una striscia che finisce contro un\'altra.',
+  L: 'Angolo: due strisce che si incontrano.',
+};
+const cm = { key: '', built: {}, timer: 0, P: null, err: '' };
+const PLATE_MAX = 230; // larghezza delle righe del piatto unico (piatto di stampa da 256 mm)
+
+function setMode(m) {
+  mode = m;
+  document.body.classList.toggle('mode-conn', m === 'conn');
+  document.querySelectorAll('.modes [data-mode]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mode === m)));
+  history.replaceState(null, '', m === 'conn' ? '#connettori' : location.pathname + location.search);
+  saveUI();
+  if (m === 'conn') { renderParams(); scheduleConn(0); }
+  else if (A) renderEditor(); // l'editor era nascosto: ridisegnalo alla misura giusta
+}
+
+function buildConnCards() {
+  const box = $('#cm-cards');
+  box.innerHTML = CM_TYPES.map(k => `<div class="conn-card" data-type="${k}">
+    <canvas width="460" height="300" aria-label="Anteprima 3D connettore ${k}"></canvas>
+    <h3><span class="tag" style="background:${COLORS[k]}">${k}</span>${TYPES_INFO[k].name}</h3>
+    <div class="desc">${CM_DESC[k]}</div>
+    <div class="meta">Genero…</div>
+    <div class="row"><button class="cm-dl">Scarica STL</button>
+      <span><span class="qty-l">nel file unico</span><span class="qty"><button aria-label="Uno in meno">−</button><input type="number" min="0" max="50" aria-label="Quanti ${k} nel file unico"><button aria-label="Uno in più">+</button></span></span></div></div>`).join('');
+  box.querySelectorAll('.conn-card').forEach(card => {
+    const k = card.dataset.type, inp = card.querySelector('.qty input'), [minus, plus] = card.querySelectorAll('.qty button');
+    const setQ = (v) => { ui.qty[k] = Math.max(0, Math.min(50, Math.round(+v) || 0)); inp.value = ui.qty[k]; saveUI(); renderPlateInfo(); };
+    inp.value = ui.qty[k];
+    inp.addEventListener('change', () => setQ(inp.value));
+    minus.addEventListener('click', () => setQ(ui.qty[k] - 1));
+    plus.addEventListener('click', () => setQ(ui.qty[k] + 1));
+    card.querySelector('.cm-dl').addEventListener('click', () => {
+      const b = cm.built[k]; if (b) download(`Connettore_${k}_${connTag(cm.P)}.stl`, stlBinary(b.mesh, 'Connettore ' + k));
+    });
+  });
+  $('#cm-all').addEventListener('click', async () => {
+    for (const k of CM_TYPES) { const b = cm.built[k]; if (!b) continue; download(`Connettore_${k}_${connTag(cm.P)}.stl`, stlBinary(b.mesh, 'Connettore ' + k)); await new Promise(r => setTimeout(r, 400)); }
+  });
+  $('#cm-plate').addEventListener('click', () => {
+    const list = CM_TYPES.filter(k => cm.built[k] && ui.qty[k] > 0).map(k => ({ mesh: cm.built[k].mesh, qty: ui.qty[k] }));
+    if (!list.length) return;
+    const pl = plateMesh(list, { maxW: PLATE_MAX });
+    const name = CM_TYPES.filter(k => ui.qty[k] > 0).map(k => `${k}${ui.qty[k]}`).join('-');
+    download(`Connettori_${name}_${connTag(cm.P)}.stl`, stlBinary(pl.mesh, 'Connettori ' + name));
+  });
+  $('#cm-tester').addEventListener('click', () => { if (wasm) downloadTester(connParams(st)); });
+}
+
+function scheduleConn(delay = 160) { clearTimeout(cm.timer); cm.timer = setTimeout(rebuildConn, delay); }
+async function rebuildConn() {
+  if (mode !== 'conn') return;
+  if (!wasm) {
+    $('#cm-cards').querySelectorAll('.meta').forEach(m => { m.textContent = 'Carico il motore 3D…'; });
+    try { await enginePromise; } catch (e) {
+      $('#cm-cards').querySelectorAll('.meta').forEach(m => { m.textContent = 'Motore 3D non disponibile: controlla la connessione e ricarica la pagina.'; });
+      return;
+    }
+  }
+  const P = connParams(st), key = JSON.stringify(P);
+  if (key === cm.key) return;
+  cm.key = key; cm.err = '';
+  const cards = [...$('#cm-cards').querySelectorAll('.conn-card')];
+  cards.forEach(c => c.classList.add('busy'));
+  const built = {};
+  for (const k of CM_TYPES) {
+    await new Promise(r => setTimeout(r, 0));
+    if (cm.key !== key) return; // i parametri sono cambiati di nuovo: riparte un'altra generazione
+    try { built[k] = buildConnector(wasm, k, P); } catch (e) { built[k] = null; cm.err = 'Con questi parametri non riesco a generare la geometria.'; }
+  }
+  cm.built = built; cm.P = P;
+  for (const card of cards) {
+    const k = card.dataset.type, b = built[k];
+    card.classList.remove('busy');
+    card.querySelector('.cm-dl').disabled = !b;
+    const meta = card.querySelector('.meta');
+    if (!b) { meta.textContent = cm.err; continue; }
+    drawMesh(card.querySelector('canvas'), b.mesh);
+    meta.textContent = `${fmt(b.size[0])} × ${fmt(b.size[1])} × ${fmt(b.size[2])} mm · ~${fmt(b.volume / 1000 * 1.24, 1)} g PLA`;
+  }
+  $('#cm-tips').textContent = `Stampa con le fessure verso l'alto, senza supporti. Impostazioni: ${st.conn.wallMode === 'slicer' ? `wall loops ${st.conn.loops}, larghezze parete ${st.conn.wOuter}/${st.conn.wInner} mm, layer ${st.conn.layer} mm, ` : ''}riempimento 0%, generatore pareti «classic», almeno ${Math.ceil(P.base / (st.conn.layer || 0.2))} strati pieni sotto. Il tester ha tre canali da ${fmt(P.slot - 0.5)}, ${fmt(P.slot)} e ${fmt(P.slot + 0.5)} mm: prova il cartone prima di stampare tutto.`;
+  renderPlateInfo();
+}
+
+function renderPlateInfo() {
+  const el = $('#cm-plate-info'), btn = $('#cm-plate');
+  const list = CM_TYPES.filter(k => cm.built[k] && ui.qty[k] > 0);
+  btn.disabled = !list.length;
+  $('#cm-all').disabled = !CM_TYPES.some(k => cm.built[k]);
+  $('#cm-tester').disabled = !wasm;
+  if (!CM_TYPES.some(k => cm.built[k])) { el.className = 'msg warn'; el.textContent = cm.err || 'Genero i connettori…'; return; }
+  if (!list.length) { el.className = 'msg warn'; el.textContent = 'Il file unico è vuoto: alza almeno una quantità «nel file unico».'; return; }
+  const pl = plateMesh(list.map(k => ({ mesh: cm.built[k].mesh, qty: ui.qty[k] })), { maxW: PLATE_MAX });
+  const g = list.reduce((a, k) => a + cm.built[k].volume / 1000 * 1.24 * ui.qty[k], 0);
+  const what = list.map(k => `${ui.qty[k]} × ${k}`).join(' + ');
+  const big = pl.size[0] > 250 || pl.size[1] > 250;
+  el.className = 'msg ' + (big ? 'warn' : 'ok');
+  el.textContent = `File unico: ${what} = ${pl.count} pezz${pl.count > 1 ? 'i' : 'o'}, affiancati su ${fmt(pl.size[0], 0)} × ${fmt(pl.size[1], 0)} mm · ~${fmt(g, 0)} g PLA.`
+    + (big ? ' Non sta su un piatto da 256 mm: riduci le quantità e stampa in più volte.' : '');
 }
 
 
@@ -1527,6 +1747,7 @@ document.addEventListener('keydown', (e) => {
   const inField = ['INPUT', 'SELECT', 'TEXTAREA'].includes(ae?.tagName) && ae.type !== 'range' && ae.type !== 'checkbox';
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inField) { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !inField) { e.preventDefault(); doRedo(); }
+  else if (mode === 'conn') return; // le scorciatoie dell'editor valgono solo quando l'editor è visibile
   else if ((e.key === 'Delete' || e.key === 'Backspace') && !inField) {
     if (sel?.k === 'line') { e.preventDefault(); const id = sel.id; commit(s => removeLine(s, id)); sel = null; renderAll(); }
     else if (sel?.k === 'segs') { e.preventDefault(); const ks = sel.ids; commit(s => ks.forEach(k => { s.off[k] = true; })); sel = null; renderAll(); }
@@ -1552,7 +1773,11 @@ enginePromise.catch(() => { });
 
 $('#app-version').textContent = 'v' + APP_VERSION;
 buildParams();
+buildConnCards();
+document.querySelectorAll('.modes [data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+window.addEventListener('hashchange', () => { if (location.hash === '#connettori' && mode !== 'conn') setMode('conn'); });
 renderAll();
+setMode(mode);
 
 </script>
 </body>

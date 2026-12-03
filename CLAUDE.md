@@ -4,7 +4,7 @@ Read this first. It records what the project is, how the code is organised, the 
 
 - Live site: https://follen99.github.io/MagicDrawer/ (GitHub Pages, branch `main`, root)
 - Repository: `follen99/MagicDrawer`
-- Current version: **1.1.0** (`APP_VERSION` in `index.html`)
+- Current version: **1.2.0** (`APP_VERSION` in `index.html`)
 
 ## Rules for working on this repo
 
@@ -14,13 +14,13 @@ Read this first. It records what the project is, how the code is organised, the 
   1. `APP_VERSION` in `index.html`.
   2. The version line at the top of `README.md`.
   3. A new entry in the README "Changelog".
-  4. A git tag `vX.Y.Z`. The tag `v1.1.0` was created locally but is **not on the remote yet**.
+  4. A git tag `vX.Y.Z`. The tag `v1.1.0` was created locally but is **not on the remote yet**; `v1.2.0` is not created yet either (only when the owner asks to commit).
 - **When features change:** update the README guide and recapture the screenshots in `docs/screenshots/` (see Testing).
 - **Pushing:** Claude has **no push access** to this repo (GitHub answers 403). Commit locally, then hand over the commits with `git format-patch --binary --stdout <base>..main > X.patch`. Tell the owner to download the file and run `git am ~/Downloads/X.patch && git push --follow-tags` from the repo folder: `git am` needs the patch's full path. Also offer a zip of the changed files as an alternative.
 
 ## What the tool does
 
-It designs cardboard drawer dividers joined by 3D-printed connectors, all in the browser:
+It designs cardboard drawer dividers joined by 3D-printed connectors, all in the browser. Two tabs under the header switch mode: **Progetta il cassetto** (everything below) and **Solo connettori**.
 - **Editor:** a top view of the drawer.
   - Dividers are made of segments. Click a segment to select it (Ctrl/⌘ for multi-select) and drag to move it. "Togli" or Delete removes segments.
   - Click a compartment to select it. "+ Divisore" then adds a divider inside it only; click outside the drawer to add wall-to-wall dividers.
@@ -31,25 +31,34 @@ It designs cardboard drawer dividers joined by 3D-printed connectors, all in the
   - One STL per connector type, plus a slot tester (channels at slot −0.5 / slot / slot +0.5 mm).
   - The cut list grouped by size ("× n"), also as CSV.
   - A cutting plan on the cardboard sheets, following the flute direction.
+- **Solo connettori** tab (since 1.2.0, also opened by the URL hash `#connettori`): for users who cut the cardboard their own way and only want the printed parts.
+  - Left: the connector parameters only (the `conn.*` groups of `PARAMS`, without "Pezzi per giunto"). They are the same `st.conn` values as in the project.
+  - Right: X, T, L cards with a live 3D preview, size and weight, "Scarica STL" each, and a "nel file unico" quantity counter.
+  - Buttons: one STL with all of them laid out for the bed (`plateMesh`, rows up to 230 mm, warns above 250 mm), the three separate files, and the slot tester.
+  - I splices are not offered there: the owner asked for X, T and L.
 
 ## Files
 
 - `index.html`: the whole app, unminified, and the **single source of truth**. Edit it directly. It has two `<script>` blocks:
   1. **Classic script:**
-     - Geometry: `buildConnector(wasm, type, P)`, `buildTester`, `stlBinary`.
+     - Geometry: `buildConnector(wasm, type, P)`, `buildTester`, `stlBinary`, `plateMesh` (merges several pieces into one mesh, side by side).
      - Layout model and calculations: `defaultState`, `analyze`, `groupPieces`, `packSheets`.
      - Edit operations: `addLine`, `removeLine`, `moveLine`, `addFullLine`, `addInRegion`, `splitRegion`, `resizeRegion`, `moveSegments`, `moveNodes`, `toggleSeg`, `cleanup`.
-     - These are plain functions, testable in Node by extracting the script.
+     - These are plain functions, testable in Node by extracting the script: a single `module.exports` at the end of the script exports them all.
   2. **Module script, the UI:**
      - `slider()` component and the `PARAMS` config table that builds the parameter panel.
      - SVG editor: `renderEditor`, with pointer handlers for selection and drag.
      - `renderInspector` / `inspectorBody`, `renderSummary`, `renderLive` (fast path while dragging) and `renderAll`.
      - Results: `confirmAndGenerate`, `drawMesh` (a small canvas renderer), `sheetSVG`.
+     - Solo connettori: `setMode`, `buildConnCards`, `scheduleConn` / `rebuildConn` (debounced rebuild, skipped when `connParams` did not change), `renderPlateInfo`. `CM_PARAMS` builds its panel through the shared `buildParamPanel`; `renderParams` updates both panels.
      - The geometry engine loads from `./vendor/manifold.js`, falling back to the jsDelivr CDN.
 - `vendor/`: manifold-3d 3.5.5 (`manifold.js`, `manifold.wasm`, Apache-2.0 licence).
-- `docs/screenshots/`: the README images, numbered 01–08.
+- `docs/screenshots/`: the README images, numbered 01–09 (09 = Solo connettori).
 
 ## Data model (state `v: 3`, saved in `localStorage` key `divisori-cassetto-v1`)
+
+UI-only state (current tab and the "nel file unico" quantities) lives apart, in `localStorage` key `magicdrawer-ui` as `{mode, qty:{X,T,L}}`, so it is not part of saved projects or undo.
+
 
 - **Lines:** `lines.v` / `lines.h` are `[{id, pos}]`. `pos` is the cardboard centreline in mm from the left or back drawer wall. The boundary lines have ids `L R T B`: they sit at the drawer walls, or inset when `frame` is true.
 - **Segments:** a segment is the part of a line between two adjacent perpendicular lines. Its key is `v:<lineId>:<perpA>:<perpB>` or `h:<lineId>:<perpA>:<perpB>`. Every segment is ON unless `off[key]` is set. Lines with no ON segment are removed by `cleanup`.
@@ -90,7 +99,8 @@ It designs cardboard drawer dividers joined by 3D-printed connectors, all in the
 - Serve the repo with `python3 -m http.server` and drive it with Playwright (Python) using `/usr/bin/google-chrome --no-sandbox`. The page must reach "Motore 3D pronto."
 - On segment `<line>` hit areas `locator.click` fails (zero-size bounding box). Click at coordinates converted from mm with `svg.getScreenCTM()`.
 - Check that downloaded STLs are watertight with `trimesh`.
-- For logic tests, extract the classic script and `require` it in Node. For geometry tests, use `npm install manifold-3d@3` and the ESM import.
+- For logic tests, extract the classic script and `require` it in Node. For geometry tests, use `npm install manifold-3d@3` and the ESM import, or import `vendor/manifold.js` directly with `pathToFileURL`.
+- On the owner's Windows PC there is no Playwright: use the app's built-in browser against `python -m http.server`, and capture README screenshots with headless Chrome (`chrome --headless=new --window-size=1440,900 --virtual-time-budget=15000 --blink-settings=preferredColorScheme=1 --screenshot=...`). Use a fresh `--user-data-dir`, so the page starts from the "Esempio" state.
 
 ## Known limitations and ideas
 
