@@ -157,6 +157,22 @@ body.mode-conn main,body.mode-conn #results,body.mode-conn .proj-only{display:no
 .qty input{width:42px;border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);border-radius:0;text-align:center;padding:4px 2px;-moz-appearance:textfield;appearance:textfield}
 .qty input::-webkit-inner-spin-button{display:none}
 .qty-l{font-size:12px;color:var(--ink3);margin-right:6px}
+.cm-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.cm-viewhint{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--ink3)}
+/* visore 3D */
+.viewer{position:relative;aspect-ratio:460/300;border-radius:8px;overflow:hidden;background:linear-gradient(#e9e7e1,#cfccc3);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+@media (prefers-color-scheme:dark){.viewer{background:linear-gradient(#3a3935,#252523)}}
+.viewer.dragging{cursor:grabbing}
+.viewer canvas,.conn-card .viewer canvas{position:absolute;inset:0;width:100%;height:100%;background:none;border-radius:0}
+.viewer .v2d{pointer-events:none}
+.viewer .v-reset{position:absolute;top:6px;right:6px;opacity:.8;background:var(--panel)}
+.viewer .v-reset:hover{opacity:1}
+/* «i» e descrizioni dei parametri */
+.lab-wrap{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.sl-i{display:inline-grid;place-items:center;width:17px;height:17px;padding:0;border-radius:50%;border:1px solid var(--line2);background:var(--panel);color:var(--ink3);font:italic 700 11px/1 Georgia,serif;cursor:pointer;flex:none;vertical-align:1px}
+.sl-i:hover,.sl-i[aria-expanded=true]{border-color:var(--acc);color:#fff;background:var(--acc)}
+.sl-info{font-size:12.5px;line-height:1.45;color:var(--ink2);background:var(--acc-bg);border-left:3px solid var(--acc);border-radius:6px;padding:6px 9px;margin:5px 0 2px}
+.f .sl-info{grid-column:1 / -1;margin-top:0}
 .cm-actions{margin-top:12px}
 .cm-actions .row{margin-top:0;align-items:center}
 
@@ -235,8 +251,8 @@ body.mode-conn main,body.mode-conn #results,body.mode-conn .proj-only{display:no
 <section id="conn-mode" role="tabpanel" aria-label="Solo connettori">
   <div class="cm-grid">
     <aside class="card">
-      <h2>Parametri dei connettori</h2>
-      <p class="hint" style="margin:-4px 0 4px">Valgono per tutti e tre i connettori, e anche per il progetto del cassetto.</p>
+      <div class="cm-head"><h2>Parametri</h2><button type="button" class="small" id="cm-reset" title="Riporta tutti i parametri dei connettori ai valori standard">↺ Valori standard</button></div>
+      <p class="hint" style="margin:-4px 0 4px">Valgono per tutti e tre i connettori, e anche per il progetto del cassetto. Tocca <span class="sl-i" aria-hidden="true">i</span> per sapere cos'è un parametro e vederlo evidenziato sui modelli.</p>
       <div id="cm-params"></div>
     </aside>
     <div>
@@ -245,6 +261,7 @@ body.mode-conn main,body.mode-conn #results,body.mode-conn .proj-only{display:no
           <li><b>1</b>Regola la <strong>larghezza fessura</strong> sul tuo cartone: un po' meno dello spessore, così entra a pressione.</li>
           <li><b>2</b>Scarica il connettore che ti serve, oppure tutti insieme in un unico file.</li>
         </ol>
+        <div class="cm-viewhint"><span>Anteprime: trascina per ruotare · rotella per lo zoom · tasto destro o Maiusc + trascina per spostare · doppio clic per tornare alla vista iniziale.</span><button type="button" class="small" id="cm-views">⟲ Ripristina le viste</button></div>
       </div>
       <div class="conn-grid cm-cards" id="cm-cards"></div>
       <div class="card cm-actions">
@@ -283,14 +300,16 @@ function buildConnector(wasm, type, P) {
   let fp = union(ARMS.map(a => rect(...outerArm[a])));
   fp = close(fp, P.rBetween);
   fp = open(fp, Math.min(P.rTip, W * 0.999));
+  // raggio del canale nell'angolo L: deve restare sotto metà fessura, altrimenti l'apertura cancella il canale
+  const rChan = Math.min(P.rChan, h * 0.95);
   if (type === 'L') {
-    const rc = P.rChan + W;
+    const rc = rChan + W;
     const rb = g(rect(-o + rc, -o + rc, TIP + 30, TIP + 30).offset(rc, 'Round', 2, SEG));
     fp = g(fp.intersect(rb));
   }
   let ch = union(ARMS.map(a => rect(...chanArm[a])));
   ch = close(ch, P.rCross);
-  if (type === 'L') ch = open(ch, P.rChan);
+  if (type === 'L') ch = open(ch, rChan);
 
   const simp = (cs) => g(cs.simplify(0.01));
   fp = simp(fp); ch = simp(ch);
@@ -933,7 +952,7 @@ if (typeof module !== 'undefined') module.exports = { buildConnector, buildTeste
 </script>
 <script type="module">
 // ===== Interfaccia =====
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const $ = (s) => document.querySelector(s);
 const fmt = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('it-IT', { maximumFractionDigits: d });
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1008,6 +1027,13 @@ function slider({ label, value, min, max, step = 1, unit = 'mm', digits, hint, l
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') close(true); else if (e.key === 'Escape') close(false); });
     inp.addEventListener('blur', () => close(true));
   });
+  {
+    // evidenzia la quota mentre il cursore o il campo esatto sono in uso
+    const hl = (on) => el.dispatchEvent(new CustomEvent('paramhl', { bubbles: true, detail: { src: 'edit', on } }));
+    rng.addEventListener('pointerdown', () => hl(true));
+    el.addEventListener('focusin', (e) => { if (e.target.matches('input')) hl(true); });
+    el.addEventListener('focusout', (e) => { if (e.target.matches('input') && !el.contains(e.relatedTarget)) hl(false); });
+  }
   el.setVal = (v) => { if (document.activeElement !== rng) setVal(v); };
   el.setRange = (a, b) => { rng.min = a; rng.max = Math.max(b, +rng.value); };
   return el;
@@ -1027,24 +1053,40 @@ const PARAMS = [
     { p: 'frame', type: 'check', l: 'Cornice perimetrale di cartone' },
     { p: 'throughDefault', type: 'select', l: 'Agli incroci passa intero', opts: [['v', 'il verticale'], ['h', "l'orizzontale"]], hint: 'Vale per X e angoli L, modificabile giunto per giunto.' }] },
   { g: 'Connettori da stampare', open: true, items: [
-    { p: 'conn.slot', l: 'Larghezza fessura', min: 0.5, max: 15, step: 0.1, hint: "Un po' meno dello spessore: il cartone entra a pressione." },
-    { p: 'conn.depth', l: 'Profondità alloggio', min: 2, max: 30, step: 0.5 },
-    { p: 'conn.base', l: 'Spessore base', min: 0.4, max: 5, step: 0.2 },
-    { p: 'conn.arm', l: 'Lunghezza bracci', min: 5, max: 80, step: 1 },
-    { p: 'conn.perJoint', l: 'Pezzi per giunto', min: 1, max: 2, step: 1, unit: '', hint: '2 = uno sotto e uno sopra.' },
-    { p: 'conn.wallMode', type: 'select', l: 'Spessore pareti', opts: [['slicer', 'dallo slicer'], ['manual', 'manuale']] },
-    { p: 'conn.loops', l: 'Wall loops (per lato)', min: 1, max: 6, step: 1, unit: '', show: () => st.conn.wallMode === 'slicer' },
-    { p: 'conn.wOuter', l: 'Larghezza parete esterna', min: 0.2, max: 1.2, step: 0.01, show: () => st.conn.wallMode === 'slicer' },
-    { p: 'conn.wInner', l: 'Larghezza parete interna', min: 0.2, max: 1.2, step: 0.01, show: () => st.conn.wallMode === 'slicer' },
-    { p: 'conn.layer', l: 'Altezza layer', min: 0.05, max: 0.6, step: 0.01, show: () => st.conn.wallMode === 'slicer' },
-    { p: 'conn.wallManual', l: 'Spessore parete', min: 0.4, max: 6, step: 0.05, show: () => st.conn.wallMode !== 'slicer' },
+    { p: 'conn.slot', l: 'Larghezza fessura', min: 0.5, max: 15, step: 0.1, hint: "Un po' meno dello spessore: il cartone entra a pressione.",
+      info: 'Larghezza del canale in cui entra il cartone. Tienila un po\' sotto lo spessore del cartone, così resta stretto senza colla.' },
+    { p: 'conn.depth', l: 'Profondità alloggio', min: 2, max: 30, step: 0.5,
+      info: 'Quanto entra il cartone nel connettore, misurato dal fondo del canale alla cima.' },
+    { p: 'conn.base', l: 'Spessore base', min: 0.4, max: 5, step: 0.2,
+      info: 'Spessore del fondo pieno sotto i canali.' },
+    { p: 'conn.arm', l: 'Lunghezza bracci', min: 5, max: 80, step: 1,
+      info: 'Lunghezza di ogni braccio, dal canale che incrocia alla punta. Più lungo tiene meglio il cartone ma usa più materiale.' },
+    { p: 'conn.perJoint', l: 'Pezzi per giunto', min: 1, max: 2, step: 1, unit: '', hint: '2 = uno sotto e uno sopra.',
+      info: 'Quanti connettori servono per ogni giunto: 2 = uno sotto e uno sopra le strisce.' },
+    { p: 'conn.wallMode', type: 'select', l: 'Spessore pareti', opts: [['slicer', 'dallo slicer'], ['manual', 'manuale']],
+      info: 'Dallo slicer: lo spessore delle pareti si calcola dalle tue impostazioni di stampa, così ogni parete è fatta solo di perimetri pieni. Manuale: lo scrivi tu.' },
+    { p: 'conn.loops', l: 'Wall loops (per lato)', min: 1, max: 6, step: 1, unit: '', show: () => st.conn.wallMode === 'slicer',
+      info: 'Numero di perimetri (wall loops) impostato nello slicer. Ogni parete ne contiene due serie, una per lato.' },
+    { p: 'conn.wOuter', l: 'Larghezza parete esterna', min: 0.2, max: 1.2, step: 0.01, show: () => st.conn.wallMode === 'slicer',
+      info: 'Larghezza della linea del perimetro esterno, come impostata nello slicer.' },
+    { p: 'conn.wInner', l: 'Larghezza parete interna', min: 0.2, max: 1.2, step: 0.01, show: () => st.conn.wallMode === 'slicer',
+      info: 'Larghezza della linea dei perimetri interni, come impostata nello slicer.' },
+    { p: 'conn.layer', l: 'Altezza layer', min: 0.05, max: 0.6, step: 0.01, show: () => st.conn.wallMode === 'slicer',
+      info: 'Altezza del layer nello slicer: serve a calcolare quanto si sovrappongono le linee dei perimetri.' },
+    { p: 'conn.wallManual', l: 'Spessore parete', min: 0.4, max: 6, step: 0.05, show: () => st.conn.wallMode !== 'slicer',
+      info: 'Spessore di ogni parete ai lati del canale.' },
     { type: 'calc' }] },
-  { g: 'Raccordi e invito', open: false, items: [
-    { p: 'conn.rBetween', l: 'Raccordo tra i bracci', min: 0, max: 20, step: 0.5 },
-    { p: 'conn.rCross', l: "Raccordo all'incrocio", min: 0, max: 10, step: 0.5 },
-    { p: 'conn.rChan', l: 'Raccordo angolo L', min: 0, max: 10, step: 0.5, hint: "Interno del canale; l'esterno è questo + spessore parete." },
-    { p: 'conn.flare', l: 'Invito: allargamento', min: 0, max: 2, step: 0.1 },
-    { p: 'conn.flareH', l: 'Invito: altezza', min: 0.2, max: 5, step: 0.2 }] },
+  { g: 'Raccordi e imbocco', open: false, items: [
+    { p: 'conn.rBetween', l: 'Corner radius esterno', min: 0, max: 20, step: 0.5,
+      info: 'Arrotonda l\'angolo esterno del pezzo, dove due bracci si incontrano.' },
+    { p: 'conn.rCross', l: 'Corner radius interno', min: 0, max: 10, step: 0.5,
+      info: 'Arrotonda gli spigoli dentro i canali, nel punto in cui i canali si incrociano.' },
+    { p: 'conn.rChan', l: 'Corner radius angolo L', min: 0, max: 10, step: 0.5,
+      info: 'Solo per il connettore L: arrotonda il canale sul lato esterno dell\'angolo. Non può superare metà della fessura.' },
+    { p: 'conn.flare', l: 'Imbocco svasato: allargamento', min: 0, max: 2, step: 0.1,
+      info: 'In cima i canali si allargano di questa misura per lato, a imbuto, così il cartone entra più facilmente. 0 = nessuna svasatura.' },
+    { p: 'conn.flareH', l: 'Imbocco svasato: altezza', min: 0.2, max: 5, step: 0.2,
+      info: 'Altezza della parte svasata, misurata dalla cima del connettore.' }] },
   { g: 'Fogli di cartone disponibili', open: false, items: [
     { type: 'sheets' },
     { p: 'cut.kerf', l: 'Spessore taglio', min: 0, max: 5, step: 0.5 },
@@ -1058,6 +1100,28 @@ const CM_PARAMS = PARAMS.filter(g => g.items.some(it => it.p?.startsWith('conn.'
 function buildParams() {
   buildParamPanel($('#params-body'), PARAMS, paramEls);
   if (!cmParamEls.length) buildParamPanel($('#cm-params'), CM_PARAMS, cmParamEls);
+}
+// Pulsante «i» accanto all'etichetta: apre una breve descrizione. Gli eventi 'paramhl' dicono quale
+// parametro evidenziare sulle anteprime 3D (src 'info' = descrizione aperta, 'edit' = valore in modifica).
+function attachInfo(el, it) {
+  const lab = el.querySelector('label');
+  const wrap = document.createElement('span'); wrap.className = 'lab-wrap';
+  lab.replaceWith(wrap); wrap.appendChild(lab);
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'sl-i'; b.textContent = 'i';
+  b.title = 'Cos\'è?'; b.setAttribute('aria-label', `Cos'è: ${it.l}`); b.setAttribute('aria-expanded', 'false');
+  wrap.appendChild(b);
+  const box = document.createElement('div'); box.className = 'sl-info'; box.hidden = true; box.textContent = it.info;
+  (el.querySelector('.sl-top') || el.querySelector('select')).after(box);
+  b.addEventListener('click', () => {
+    box.hidden = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden));
+    el.dispatchEvent(new CustomEvent('paramhl', { bubbles: true, detail: { src: 'info', on: !box.hidden } }));
+  });
+  if (!el.querySelector('.sl-top')) { // menu a tendina
+    const s = el.querySelector('select'), hl = (on) => el.dispatchEvent(new CustomEvent('paramhl', { bubbles: true, detail: { src: 'edit', on } }));
+    s.addEventListener('focus', () => hl(true)); s.addEventListener('blur', () => hl(false));
+  }
+  el.addEventListener('paramhl', (e) => { e.detail.p = it.p; e.detail.closeInfo = () => { box.hidden = true; b.setAttribute('aria-expanded', 'false'); }; });
 }
 function buildParamPanel(body, groups, els) {
   body.innerHTML = ''; els.length = 0;
@@ -1096,6 +1160,7 @@ function buildParamPanel(body, groups, els) {
         });
         el.update = () => { el.setVal(getPath(st, it.p)); if (typeof it.max === 'function') el.setRange(it.min, it.max()); };
       }
+      if (it.info) attachInfo(el, it);
       el.show = it.show;
       d.appendChild(el); els.push(el);
     }
@@ -1546,6 +1611,7 @@ function sheetSVG(sh, st) {
   return s;
 }
 
+const resViewers = [];
 async function confirmAndGenerate() {
   A = analyze(st);
   const errs = A.warn.filter(w => w.lvl === 'err');
@@ -1571,7 +1637,7 @@ async function confirmAndGenerate() {
   else {
     h += `<div class="conn-grid">` + used.map(k => {
       const b = built[k];
-      return `<div class="conn-card"><canvas data-prev="${k}" width="460" height="300"></canvas>
+      return `<div class="conn-card"><div class="vbox" data-prev="${k}"></div>
         <h3>${TYPES_INFO[k].name}</h3>
         <div class="big">× ${A.counts[k] * per}</div>
         <div class="meta">${A.counts[k]} giunt${A.counts[k] > 1 ? 'i' : 'o'} × ${per} · ${fmt(b.size[0])} × ${fmt(b.size[1])} × ${fmt(b.size[2])} mm · ~${fmt(b.volume / 1000 * 1.24, 1)} g PLA l'uno</div>
@@ -1596,7 +1662,8 @@ async function confirmAndGenerate() {
   h += `<div class="row"><button id="b-print">Stampa o salva in PDF</button><button id="b-csv">Scarica lista pezzi (CSV)</button></div></div>`;
   res.innerHTML = h;
   // eventi
-  res.querySelectorAll('canvas[data-prev]').forEach(cv => drawMesh(cv, built[cv.dataset.prev].mesh));
+  resViewers.forEach(v => v.dispose()); resViewers.length = 0;
+  res.querySelectorAll('.vbox[data-prev]').forEach(b => { const v = createViewer(b); v.setMesh(built[b.dataset.prev].mesh); resViewers.push(v); });
   res.querySelectorAll('[data-dl]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.dl; download(`Connettore_${k}_${tag}.stl`, stlBinary(built[k].mesh, 'Connettore ' + k));
   }));
@@ -1617,6 +1684,225 @@ function downloadTester(P) {
   download(`Tester_fessura_${fmt(P.slot - 0.5)}-${fmt(P.slot)}-${fmt(P.slot + 0.5)}.stl`.replace(/,/g, '.'), stlBinary(tb.mesh, 'Tester fessura'));
 }
 
+// ---------- visore 3D (WebGL) ----------
+// Modello bianco con gli spigoli vivi, proiezione ortografica. Trascina = ruota, tasto destro o Maiusc + trascina = sposta,
+// rotella = zoom, doppio clic o ⟲ = vista iniziale. setMesh() mantiene la vista corrente; setAnn() disegna le quote evidenziate.
+const VIEW0 = { yaw: -0.65, pitch: 0.95 };
+const HL_COLOR = '#e8590c';
+function prepMesh(mesh) {
+  const { vert, tri } = mesh, nt = tri.length / 3, nv = vert.length / 3;
+  const pos = new Float32Array(nt * 9), nrm = new Float32Array(nt * 9), fn = new Float32Array(nt * 3);
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < nv; i++) for (let a = 0; a < 3; a++) { const v = vert[3 * i + a]; if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
+  // vertici coincidenti -> stesso id, per trovare gli spigoli condivisi
+  const ids = new Int32Array(nv), seen = new Map();
+  for (let i = 0; i < nv; i++) {
+    const k = `${Math.round(vert[3 * i] * 1e3)},${Math.round(vert[3 * i + 1] * 1e3)},${Math.round(vert[3 * i + 2] * 1e3)}`;
+    let id = seen.get(k); if (id === undefined) { id = seen.size; seen.set(k, id); } ids[i] = id;
+  }
+  const edges = new Map(), lines = [], COS = Math.cos(25 * Math.PI / 180), N = seen.size;
+  const seg = (ia, ib) => { lines.push(vert[3 * ia], vert[3 * ia + 1], vert[3 * ia + 2], vert[3 * ib], vert[3 * ib + 1], vert[3 * ib + 2]); };
+  for (let t = 0; t < nt; t++) {
+    const I = [tri[3 * t], tri[3 * t + 1], tri[3 * t + 2]];
+    const [a, b, c] = I.map(i => 3 * i);
+    const ux = vert[b] - vert[a], uy = vert[b + 1] - vert[a + 1], uz = vert[b + 2] - vert[a + 2];
+    const vx = vert[c] - vert[a], vy = vert[c + 1] - vert[a + 1], vz = vert[c + 2] - vert[a + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    fn[3 * t] = nx; fn[3 * t + 1] = ny; fn[3 * t + 2] = nz;
+    for (let j = 0; j < 3; j++) {
+      const s = 3 * I[j]; pos.set([vert[s], vert[s + 1], vert[s + 2]], 9 * t + 3 * j); nrm.set([nx, ny, nz], 9 * t + 3 * j);
+      const p = ids[I[j]], q = ids[I[(j + 1) % 3]], key = p < q ? p * N + q : q * N + p;
+      const t0 = edges.get(key);
+      if (t0 === undefined) edges.set(key, t);
+      else if (t0 >= 0) {
+        edges.set(key, -1);
+        if (fn[3 * t0] * nx + fn[3 * t0 + 1] * ny + fn[3 * t0 + 2] * nz < COS) seg(I[j], I[(j + 1) % 3]);
+      }
+    }
+  }
+  return { pos, nrm, lines: new Float32Array(lines), lo, hi };
+}
+
+const viewers = new Set();
+function createViewer(box) {
+  box.classList.add('viewer');
+  box.innerHTML = `<canvas class="v3d"></canvas><canvas class="v2d"></canvas><button type="button" class="v-reset small" title="Ripristina la vista (o doppio clic sull'anteprima)">⟲ Vista</button>`;
+  const cv = box.querySelector('.v3d'), ov = box.querySelector('.v2d'), oc = ov.getContext('2d');
+  const gl = cv.getContext('webgl', { antialias: true, alpha: true });
+  const V = { yaw: VIEW0.yaw, pitch: VIEW0.pitch, s: 0, c: [0, 0, 0], r: 1, px: 0, py: 0, M: null, mesh: null, ann: null, note: '', raf: 0 };
+  let prog, loc, bufs;
+  if (gl) {
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, `attribute vec3 p; attribute vec3 n; uniform mat3 R; uniform vec3 c; uniform vec4 k; uniform vec2 pan; varying vec3 vn;
+      void main(){ vec3 q = R * (p - c); vn = R * n; gl_Position = vec4(q.x * k.x + pan.x, q.y * k.y + pan.y, -q.z * k.z, 1.0); }`));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision mediump float; varying vec3 vn; uniform vec3 col; uniform float lit;
+      void main(){ vec3 N = normalize(vn); if (!gl_FrontFacing) N = -N;
+        float d = 0.52 + 0.36 * max(dot(N, normalize(vec3(-0.45, 0.55, 0.7))), 0.0) + 0.16 * max(dot(N, normalize(vec3(0.6, -0.2, 0.5))), 0.0);
+        gl_FragColor = vec4(mix(col, col * d, lit), 1.0); }`));
+    gl.linkProgram(prog);
+    loc = Object.fromEntries(['p', 'n'].map(a => [a, gl.getAttribLocation(prog, a)]).concat(['R', 'c', 'k', 'pan', 'col', 'lit'].map(u => [u, gl.getUniformLocation(prog, u)])));
+    bufs = { pos: gl.createBuffer(), nrm: gl.createBuffer(), lin: gl.createBuffer() };
+  }
+  const rot = () => {
+    const cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), ct = Math.cos(V.pitch), st_ = Math.sin(V.pitch);
+    // righe: R = Rx(-pitch) · Rz(yaw)
+    return [[cy, -sy, 0], [ct * sy, ct * cy, st_], [-st_ * sy, -st_ * cy, ct]];
+  };
+  const project = (R, p) => {
+    const d = [p[0] - V.c[0], p[1] - V.c[1], p[2] - V.c[2]];
+    const q = R.map(r => r[0] * d[0] + r[1] * d[1] + r[2] * d[2]);
+    return [cv.width / 2 + q[0] * V.s + V.px, cv.height / 2 - q[1] * V.s - V.py];
+  };
+  const fit = () => {
+    if (!V.M) return;
+    const { lo, hi } = V.M;
+    V.c = [0, 1, 2].map(a => (lo[a] + hi[a]) / 2);
+    V.r = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 || 1;
+    // zoom: l'ingombro del pezzo, visto dall'angolo corrente, occupa ~80% dell'anteprima
+    const R = rot(); let ex = 0, ey = 0;
+    for (const x of [lo[0], hi[0]]) for (const y of [lo[1], hi[1]]) for (const z of [lo[2], hi[2]]) {
+      const d = [x - V.c[0], y - V.c[1], z - V.c[2]];
+      ex = Math.max(ex, Math.abs(R[0][0] * d[0] + R[0][1] * d[1] + R[0][2] * d[2]));
+      ey = Math.max(ey, Math.abs(R[1][0] * d[0] + R[1][1] * d[1] + R[1][2] * d[2]));
+    }
+    V.s = Math.min(cv.width * 0.4 / (ex || 1), cv.height * 0.4 / (ey || 1)); V.px = V.py = 0;
+  };
+  const size = () => {
+    if (!box.clientWidth) return; // nascosto (altra scheda): non toccare la vista
+    const dpr = window.devicePixelRatio || 1, w = Math.round(box.clientWidth * dpr), h = Math.round(box.clientHeight * dpr);
+    if (cv.width === w && cv.height === h) return;
+    const k = cv.width > 1 ? w / cv.width : 1;
+    cv.width = ov.width = w; cv.height = ov.height = h;
+    V.s *= k; V.px *= k; V.py *= k;
+  };
+  const drawOverlay = (R) => {
+    oc.clearRect(0, 0, ov.width, ov.height);
+    const dpr = window.devicePixelRatio || 1;
+    if (V.note) {
+      const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+      oc.font = `${12 * dpr}px system-ui, sans-serif`; oc.fillStyle = dark ? 'rgba(235,235,230,.85)' : 'rgba(70,70,65,.9)'; oc.textAlign = 'center'; oc.textBaseline = 'alphabetic';
+      oc.fillText(V.note, ov.width / 2, ov.height - 12 * dpr);
+    }
+    if (!V.ann || !V.M) return;
+    oc.lineCap = 'round'; oc.lineJoin = 'round';
+    for (const a of V.ann) {
+      const P = a.pts.map(p => project(R, p));
+      oc.strokeStyle = 'rgba(255,255,255,.9)'; oc.lineWidth = 6 * dpr;
+      oc.beginPath(); P.forEach(([x, y], i) => i ? oc.lineTo(x, y) : oc.moveTo(x, y)); oc.stroke();
+      oc.strokeStyle = HL_COLOR; oc.lineWidth = 3 * dpr; oc.stroke();
+      if (a.ends !== false) for (const [x, y] of [P[0], P[P.length - 1]]) { oc.fillStyle = HL_COLOR; oc.beginPath(); oc.arc(x, y, 3.5 * dpr, 0, 7); oc.fill(); }
+      if (a.label) {
+        const [lx, ly] = a.labelAt ? project(R, a.labelAt) : P[Math.floor((P.length - 1) / 2)].map((v, i) => (v + P[Math.ceil((P.length - 1) / 2)][i]) / 2);
+        oc.font = `600 ${12 * dpr}px system-ui, sans-serif`;
+        const tw = oc.measureText(a.label).width, pw = tw + 12 * dpr, ph = 19 * dpr;
+        const bx = Math.min(Math.max(lx + 8 * dpr, 2), ov.width - pw - 2), by = Math.min(Math.max(ly - ph - 6 * dpr, 2), ov.height - ph - 2);
+        oc.fillStyle = HL_COLOR; oc.beginPath(); oc.roundRect ? oc.roundRect(bx, by, pw, ph, 6 * dpr) : oc.rect(bx, by, pw, ph); oc.fill();
+        oc.fillStyle = '#fff'; oc.textAlign = 'left'; oc.textBaseline = 'middle'; oc.fillText(a.label, bx + 6 * dpr, by + ph / 2 + 0.5);
+      }
+    }
+  };
+  const draw = () => {
+    V.raf = 0; if (!box.clientWidth) return; size();
+    const R = rot();
+    if (gl && V.M) {
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
+      gl.uniformMatrix3fv(loc.R, false, [R[0][0], R[1][0], R[2][0], R[0][1], R[1][1], R[2][1], R[0][2], R[1][2], R[2][2]]);
+      gl.uniform3fv(loc.c, V.c);
+      gl.uniform4f(loc.k, 2 * V.s / cv.width, 2 * V.s / cv.height, 1 / (V.r * 3 + 50), 0);
+      gl.uniform2f(loc.pan, 2 * V.px / cv.width, 2 * V.py / cv.height);
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.pos); gl.enableVertexAttribArray(loc.p); gl.vertexAttribPointer(loc.p, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.nrm); gl.enableVertexAttribArray(loc.n); gl.vertexAttribPointer(loc.n, 3, gl.FLOAT, false, 0, 0);
+      gl.uniform3f(loc.col, 0.97, 0.97, 0.96); gl.uniform1f(loc.lit, 1);
+      gl.drawArrays(gl.TRIANGLES, 0, V.M.pos.length / 3);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.disableVertexAttribArray(loc.n); gl.vertexAttrib3f(loc.n, 0, 0, 1);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.lin); gl.vertexAttribPointer(loc.p, 3, gl.FLOAT, false, 0, 0);
+      gl.uniform3f(loc.col, 0.33, 0.33, 0.31); gl.uniform1f(loc.lit, 0);
+      gl.drawArrays(gl.LINES, 0, V.M.lines.length / 3);
+    }
+    drawOverlay(R);
+  };
+  const redraw = () => { if (!V.raf) V.raf = requestAnimationFrame(draw); };
+  const api = {
+    setMesh(mesh) {
+      V.mesh = mesh;
+      if (!gl) { drawMesh(cv, mesh); return; }
+      const first = !V.M;
+      V.M = prepMesh(mesh);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.pos); gl.bufferData(gl.ARRAY_BUFFER, V.M.pos, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.nrm); gl.bufferData(gl.ARRAY_BUFFER, V.M.nrm, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.lin); gl.bufferData(gl.ARRAY_BUFFER, V.M.lines, gl.STATIC_DRAW);
+      size(); if (first) fit(); // altrimenti la vista resta quella di prima
+      redraw();
+    },
+    reset() { V.yaw = VIEW0.yaw; V.pitch = VIEW0.pitch; size(); fit(); redraw(); },
+    setAnn(ann, note = '') { V.ann = ann; V.note = note; redraw(); },
+    dispose() { viewers.delete(api); ro.disconnect(); gl?.getExtension('WEBGL_lose_context')?.loseContext(); },
+  };
+  // interazione
+  let drag = null;
+  box.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.v-reset') || !gl) return;
+    drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey, id: e.pointerId };
+    box.setPointerCapture(e.pointerId); box.classList.add('dragging');
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y, dpr = window.devicePixelRatio || 1; drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.pan) { V.px += dx * dpr; V.py -= dy * dpr; }
+    else { V.yaw += dx * 0.01; V.pitch = Math.min(Math.PI, Math.max(0, V.pitch - dy * 0.01)); }
+    redraw();
+  });
+  const end = (e) => { if (drag && e.pointerId === drag.id) { drag = null; box.classList.remove('dragging'); } };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  box.addEventListener('contextmenu', (e) => e.preventDefault());
+  box.addEventListener('wheel', (e) => { if (!gl) return; e.preventDefault(); V.s *= Math.exp(-e.deltaY * 0.0015); redraw(); }, { passive: false });
+  box.addEventListener('dblclick', (e) => { if (!e.target.closest('.v-reset')) api.reset(); });
+  box.querySelector('.v-reset').addEventListener('click', () => api.reset());
+  const ro = new ResizeObserver(redraw); ro.observe(box);
+  viewers.add(api);
+  return api;
+}
+
+// Quote da evidenziare sul connettore per il parametro p (coordinate del modello, mm).
+const WALL_KEYS = ['conn.wallMode', 'conn.loops', 'conn.wOuter', 'conn.wInner', 'conn.layer', 'conn.wallManual'];
+function dimAnnot(type, P, p) {
+  const S = P.slot, W = P.wall, B = P.base, H = P.base + P.depth, h = S / 2, o = h + W, TIP = h + P.arm;
+  const f = P.flare, fH = f > 0 ? P.flareH : 0, zs = H - fH;
+  const ARMS = { L: ['+x', '+y'], T: ['+x', '-x', '+y'], X: ['+x', '-x', '+y', '-y'], I: ['+x', '-x'] }[type];
+  const quads = [[1, 1], [-1, 1], [-1, -1], [1, -1]].filter(([sx, sy]) => ARMS.includes((sx > 0 ? '+' : '-') + 'x') && ARMS.includes((sy > 0 ? '+' : '-') + 'y'));
+  const arc = (cx, cy, r, a0, a1, z) => { const n = 16, pts = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a), z]); } return pts; };
+  // arco di raccordo concavo nel quadrante (sx, sy) attorno allo spigolo (e, e)
+  const fillet = (e, r, z, label) => quads.map(([sx, sy], i) => {
+    const cx = sx * (e + r), cy = sy * (e + r), a0 = sx > 0 ? Math.PI : 0, a1 = sy > 0 ? 1.5 * Math.PI : 0.5 * Math.PI;
+    if (r <= 0.05) return { pts: [[sx * e, sy * e, z], [sx * e, sy * e, z]], label: i ? '' : label };
+    return { pts: arc(cx, cy, r, a0, a0 + ((a1 - a0 + 3 * Math.PI) % (2 * Math.PI) - Math.PI), z), label: i ? '' : label, ends: false };
+  });
+  const xm = TIP - Math.min(6, P.arm / 2);
+  const mm = (v, d = 1) => `${fmt(v, d)} mm`;
+  if (p === 'conn.slot') return [{ pts: [[TIP, -h, zs], [TIP, h, zs]], label: mm(S) }];
+  if (p === 'conn.depth') return [{ pts: [[TIP, h, B], [TIP, h, H]], label: mm(P.depth) }];
+  if (p === 'conn.base') return [{ pts: [[TIP, 0, 0], [TIP, 0, B]], label: mm(B) }];
+  if (p === 'conn.arm') return [{ pts: [[h, o, H], [TIP, o, H]], label: mm(P.arm, 0) }];
+  if (WALL_KEYS.includes(p)) return [{ pts: [[xm, h, H], [xm, o, H]], label: `parete ${mm(W, 2)}` }, { pts: [[xm, -o, H], [xm, -h, H]] }];
+  if (p === 'conn.rBetween') return fillet(o, P.rBetween, H, `R ${mm(P.rBetween)}`);
+  if (p === 'conn.rCross') return fillet(h, P.rCross, zs, `R ${mm(P.rCross)}`);
+  if (p === 'conn.rChan') {
+    if (type !== 'L') return null;
+    const r = Math.min(P.rChan, h * 0.95);
+    return [{ pts: arc(-h + r, -h + r, r, Math.PI, 1.5 * Math.PI, zs), label: `R ${mm(r)}`, ends: r > 0.05 },
+      { pts: arc(-h + r, -h + r, r + W, Math.PI, 1.5 * Math.PI, H), ends: false }];
+  }
+  if (p === 'conn.flare') return [{ pts: [[TIP, h, zs], [TIP, h + f, H], [TIP, h, H]], label: `+${mm(f)} per lato` }, { pts: [[TIP, -h, zs], [TIP, -h - f, H], [TIP, -h, H]] }];
+  if (p === 'conn.flareH') return [{ pts: [[TIP, -h - f - 1, zs], [TIP, -h - f - 1, H]], label: mm(fH) }];
+  return null;
+}
+
 // ---------- modalità «Solo connettori» ----------
 const CM_TYPES = ['X', 'T', 'L'];
 const CM_DESC = {
@@ -1624,7 +1910,7 @@ const CM_DESC = {
   T: 'Una striscia che finisce contro un\'altra.',
   L: 'Angolo: due strisce che si incontrano.',
 };
-const cm = { key: '', built: {}, timer: 0, P: null, err: '' };
+const cm = { key: '', built: {}, timer: 0, P: null, err: '', viewers: {}, hl: null };
 const PLATE_MAX = 230; // larghezza delle righe del piatto unico (piatto di stampa da 256 mm)
 
 function setMode(m) {
@@ -1640,7 +1926,7 @@ function setMode(m) {
 function buildConnCards() {
   const box = $('#cm-cards');
   box.innerHTML = CM_TYPES.map(k => `<div class="conn-card" data-type="${k}">
-    <canvas width="460" height="300" aria-label="Anteprima 3D connettore ${k}"></canvas>
+    <div class="vbox" role="img" aria-label="Anteprima 3D connettore ${k}"></div>
     <h3><span class="tag" style="background:${COLORS[k]}">${k}</span>${TYPES_INFO[k].name}</h3>
     <div class="desc">${CM_DESC[k]}</div>
     <div class="meta">Genero…</div>
@@ -1648,6 +1934,7 @@ function buildConnCards() {
       <span><span class="qty-l">nel file unico</span><span class="qty"><button aria-label="Uno in meno">−</button><input type="number" min="0" max="50" aria-label="Quanti ${k} nel file unico"><button aria-label="Uno in più">+</button></span></span></div></div>`).join('');
   box.querySelectorAll('.conn-card').forEach(card => {
     const k = card.dataset.type, inp = card.querySelector('.qty input'), [minus, plus] = card.querySelectorAll('.qty button');
+    cm.viewers[k] = createViewer(card.querySelector('.vbox'));
     const setQ = (v) => { ui.qty[k] = Math.max(0, Math.min(50, Math.round(+v) || 0)); inp.value = ui.qty[k]; saveUI(); renderPlateInfo(); };
     inp.value = ui.qty[k];
     inp.addEventListener('change', () => setQ(inp.value));
@@ -1668,6 +1955,33 @@ function buildConnCards() {
     download(`Connettori_${name}_${connTag(cm.P)}.stl`, stlBinary(pl.mesh, 'Connettori ' + name));
   });
   $('#cm-tester').addEventListener('click', () => { if (wasm) downloadTester(connParams(st)); });
+  $('#cm-views').addEventListener('click', () => CM_TYPES.forEach(k => cm.viewers[k].reset()));
+  $('#cm-reset').addEventListener('click', () => {
+    snapshot(); st.conn = { ...defaultState().conn };
+    save(); renderAll(); invalidateResults();
+    const b = $('#cm-reset'), t = b.textContent; b.textContent = '✓ Ripristinati'; setTimeout(() => { b.textContent = t; }, 1600);
+  });
+  // quale quota evidenziare: la descrizione «i» aperta, o il parametro che si sta modificando
+  const hs = { info: null, edit: null, closeInfo: null };
+  $('#cm-params').addEventListener('paramhl', (e) => {
+    const { p, src, on, closeInfo } = e.detail; if (!p) return;
+    if (src === 'info') {
+      if (on) { if (hs.info && hs.info !== p) hs.closeInfo?.(); hs.info = p; hs.closeInfo = closeInfo; }
+      else if (hs.info === p) { hs.info = null; hs.closeInfo = null; }
+    } else if (on) hs.edit = p;
+    else if (hs.edit === p) hs.edit = null;
+    const hl = hs.edit || hs.info;
+    if (hl !== cm.hl) { cm.hl = hl; updateAnn(); }
+  });
+}
+
+function updateAnn() {
+  for (const k of CM_TYPES) {
+    const v = cm.viewers[k]; if (!v) continue;
+    if (!cm.hl || !cm.P) { v.setAnn(null); continue; }
+    const a = dimAnnot(k, cm.P, cm.hl);
+    v.setAnn(a, a ? '' : `Questo parametro non riguarda il connettore ${k}.`);
+  }
 }
 
 function scheduleConn(delay = 160) { clearTimeout(cm.timer); cm.timer = setTimeout(rebuildConn, delay); }
@@ -1698,10 +2012,11 @@ async function rebuildConn() {
     card.querySelector('.cm-dl').disabled = !b;
     const meta = card.querySelector('.meta');
     if (!b) { meta.textContent = cm.err; continue; }
-    drawMesh(card.querySelector('canvas'), b.mesh);
+    cm.viewers[k].setMesh(b.mesh);
     meta.textContent = `${fmt(b.size[0])} × ${fmt(b.size[1])} × ${fmt(b.size[2])} mm · ~${fmt(b.volume / 1000 * 1.24, 1)} g PLA`;
   }
   $('#cm-tips').textContent = `Stampa con le fessure verso l'alto, senza supporti. Impostazioni: ${st.conn.wallMode === 'slicer' ? `wall loops ${st.conn.loops}, larghezze parete ${st.conn.wOuter}/${st.conn.wInner} mm, layer ${st.conn.layer} mm, ` : ''}riempimento 0%, generatore pareti «classic», almeno ${Math.ceil(P.base / (st.conn.layer || 0.2))} strati pieni sotto. Il tester ha tre canali da ${fmt(P.slot - 0.5)}, ${fmt(P.slot)} e ${fmt(P.slot + 0.5)} mm: prova il cartone prima di stampare tutto.`;
+  updateAnn();
   renderPlateInfo();
 }
 

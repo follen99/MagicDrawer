@@ -1,6 +1,6 @@
 # MagicDrawer
 
-**▶ Try it: [follen99.github.io/MagicDrawer](https://follen99.github.io/MagicDrawer/)** · version 1.2.0
+**▶ Try it: [follen99.github.io/MagicDrawer](https://follen99.github.io/MagicDrawer/)** · version 1.3.0
 
 Design cardboard drawer dividers held together by 3D-printed connectors. MagicDrawer works out which connectors you need, generates their STL files and tells you exactly which cardboard strips to cut, and from which sheet.
 
@@ -22,7 +22,14 @@ Use this tab when you already know how you'll cut the cardboard and only need th
    - **Scarica i file separati:** the three connectors, one file each.
    - **Scarica tutti insieme (un unico STL):** a single file with the connectors side by side, ready for the print bed. Choose how many of each with the **nel file unico** counters (0 leaves a type out). The app tells you the plate size and warns you if it doesn't fit on a 256 mm bed.
 
-The 3D previews and sizes update as you move the sliders.
+**Parameters**
+- Click the **i** next to a parameter for a one-line explanation. While its explanation is open, or while you move its slider, the measure is highlighted in orange on all three 3D previews, with its value.
+- **↺ Valori standard** puts every connector parameter back to the default values.
+
+**3D previews**
+- Drag to rotate, use the mouse wheel to zoom, and right-drag or Shift + drag to pan.
+- Changing a parameter rebuilds the model but keeps your view, so you can compare.
+- **⟲ Vista** (or a double click) resets one preview, and **⟲ Ripristina le viste** resets all three. Neither touches the parameters.
 
 ![Just the connectors](docs/screenshots/09-connectors-only.png)
 
@@ -40,7 +47,10 @@ Every value is a slider. Drag it to see the change live in the layout, or click 
 - **Connettori da stampare:**
   - Slot width (a bit less than the cardboard, so it press-fits), slot depth, base thickness, arm length.
   - Wall thickness, computed from your slicer settings (wall loops, line widths, layer height) so the walls print as clean perimeters with 0% infill.
-- **Raccordi e invito:** fillet radii and the lead-in flare at the top of the slots.
+- **Raccordi e imbocco:**
+  - Fillet radii: **Corner radius esterno** (outside corner between two arms) and **Corner radius interno** (inside the slots, where they cross), plus the slot corner of the L.
+  - **Imbocco svasato:** the funnel-shaped widening at the top of the slots, which makes the cardboard easier to push in.
+- Click the **i** next to any connector parameter for a short explanation.
 - **Fogli di cartone:** the cardboard sheets you have. For each one, enter the side parallel to the internal flutes (*∥ canali*): strips are cut along it, which is the stiffest direction.
 
 ### 2. Draw the layout (center)
@@ -99,6 +109,13 @@ The project is saved automatically in your browser. Use **Salva progetto / Apri 
 It's a static site: `index.html` plus the `vendor/` folder, which contains the [manifold-3d](https://github.com/elalish/manifold) geometry engine (Apache-2.0). If `vendor/` is missing, the engine is loaded from jsDelivr. To run it locally, serve the folder with any static server, for example `python3 -m http.server`. Opening the file directly doesn't work, because the browser won't load ES modules and WASM from `file://`.
 
 ## Changelog
+
+### 1.3.0
+- 3D previews are white, with the edges drawn. You can rotate, zoom and pan them, and they keep your view when a parameter changes. **⟲ Vista** resets the view only.
+- An **i** next to each connector parameter gives a short explanation. While it is open, or while you edit the value, the measure is highlighted on the previews.
+- **↺ Valori standard** in the Solo connettori tab restores the default connector parameters.
+- Renamed: «Corner radius esterno», «Corner radius interno», «Corner radius angolo L», and «Imbocco svasato» instead of «invito».
+- Fix: the L connector lost its slot, or disappeared, when the slot width was 4 mm or less. Its corner radius is now kept below half the slot width.
 
 ### 1.2.0
 - New **Solo connettori** tab: download the X, T and L connectors one by one, as separate files, or all in a single STL laid out for the print bed, with a quantity for each. No drawer measurements needed, and the 3D previews update live. It opens directly at `#connettori`.

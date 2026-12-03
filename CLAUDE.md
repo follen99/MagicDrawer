@@ -4,7 +4,7 @@ Read this first. It records what the project is, how the code is organised, the 
 
 - Live site: https://follen99.github.io/MagicDrawer/ (GitHub Pages, branch `main`, root)
 - Repository: `follen99/MagicDrawer`
-- Current version: **1.2.0** (`APP_VERSION` in `index.html`)
+- Current version: **1.3.0** (`APP_VERSION` in `index.html`)
 
 ## Rules for working on this repo
 
@@ -14,9 +14,9 @@ Read this first. It records what the project is, how the code is organised, the 
   1. `APP_VERSION` in `index.html`.
   2. The version line at the top of `README.md`.
   3. A new entry in the README "Changelog".
-  4. A git tag `vX.Y.Z`. The tag `v1.1.0` was created locally but is **not on the remote yet**; `v1.2.0` is not created yet either (only when the owner asks to commit).
+  4. A git tag `vX.Y.Z`, created and pushed when the owner asks to commit. `v1.1.0` and `v1.2.0` are on the remote; `v1.3.0` is not created yet.
 - **When features change:** update the README guide and recapture the screenshots in `docs/screenshots/` (see Testing).
-- **Pushing:** Claude has **no push access** to this repo (GitHub answers 403). Commit locally, then hand over the commits with `git format-patch --binary --stdout <base>..main > X.patch`. Tell the owner to download the file and run `git am ~/Downloads/X.patch && git push --follow-tags` from the repo folder: `git am` needs the patch's full path. Also offer a zip of the changed files as an alternative.
+- **Committing and pushing:** only when the owner asks. On the owner's Windows PC `git push origin main <tag>` works directly. Lightweight tags are not pushed by `--follow-tags`, so name them. In the cloud workspace GitHub answered 403: there, hand over `git format-patch --binary --stdout <base>..main > X.patch` for `git am`.
 
 ## What the tool does
 
@@ -34,6 +34,9 @@ It designs cardboard drawer dividers joined by 3D-printed connectors, all in the
 - **Solo connettori** tab (since 1.2.0, also opened by the URL hash `#connettori`): for users who cut the cardboard their own way and only want the printed parts.
   - Left: the connector parameters only (the `conn.*` groups of `PARAMS`, without "Pezzi per giunto"). They are the same `st.conn` values as in the project.
   - Right: X, T, L cards with a live 3D preview, size and weight, "Scarica STL" each, and a "nel file unico" quantity counter.
+  - "↺ Valori standard" resets `st.conn` to `defaultState().conn`, with undo. "⟲ Ripristina le viste" and each card's "⟲ Vista" reset only the camera.
+  - Every connector parameter has an "i" (`info` in `PARAMS`) with a short description. While it is open, or while the value is being edited, the measure is drawn in orange on the previews (`dimAnnot`). A parameter that doesn't apply to a type (the L corner radius on X and T) shows a note instead.
+  - Owner's naming: `rBetween` = "Corner radius esterno", `rCross` = "Corner radius interno", `rChan` = "Corner radius angolo L", `flare`/`flareH` = "Imbocco svasato" (the old word "invito" was unclear).
   - Buttons: one STL with all of them laid out for the bed (`plateMesh`, rows up to 230 mm, warns above 250 mm), the three separate files, and the slot tester.
   - I splices are not offered there: the owner asked for X, T and L.
 
@@ -49,8 +52,14 @@ It designs cardboard drawer dividers joined by 3D-printed connectors, all in the
      - `slider()` component and the `PARAMS` config table that builds the parameter panel.
      - SVG editor: `renderEditor`, with pointer handlers for selection and drag.
      - `renderInspector` / `inspectorBody`, `renderSummary`, `renderLive` (fast path while dragging) and `renderAll`.
-     - Results: `confirmAndGenerate`, `drawMesh` (a small canvas renderer), `sheetSVG`.
-     - Solo connettori: `setMode`, `buildConnCards`, `scheduleConn` / `rebuildConn` (debounced rebuild, skipped when `connParams` did not change), `renderPlateInfo`. `CM_PARAMS` builds its panel through the shared `buildParamPanel`; `renderParams` updates both panels.
+     - 3D previews: `createViewer(box)`, a small WebGL viewer.
+       - White model with feature edges (`prepMesh`, >25° dihedral) and an orthographic camera.
+       - Drag rotates, right-drag or Shift pans, the wheel zooms, and a double click resets.
+       - `setMesh` keeps the current view; only the first mesh or `reset()` fits it.
+       - A 2D canvas on top draws the highlighted measures from `setAnn`.
+       - `drawMesh` (the old painter's-algorithm canvas renderer) is only the fallback without WebGL.
+     - Results: `confirmAndGenerate` (its viewers are disposed on every regeneration, to free WebGL contexts) and `sheetSVG`.
+     - Solo connettori: `setMode`, `buildConnCards`, `scheduleConn` / `rebuildConn` (debounced rebuild, skipped when `connParams` did not change), `updateAnn`, `renderPlateInfo`. `CM_PARAMS` builds its panel through the shared `buildParamPanel`; `renderParams` updates both panels. `attachInfo` adds the "i" and emits bubbling `paramhl` events (`src` info/edit), which `#cm-params` listens to.
      - The geometry engine loads from `./vendor/manifold.js`, falling back to the jsDelivr CDN.
 - `vendor/`: manifold-3d 3.5.5 (`manifold.js`, `manifold.wasm`, Apache-2.0 licence).
 - `docs/screenshots/`: the README images, numbered 01–09 (09 = Solo connettori).
@@ -85,6 +94,7 @@ UI-only state (current tab and the "nel file unico" quantities) lives apart, in 
   - `rCross` 3 mm: wall corners facing the crossing.
   - `rTip` = wall thickness, on the arm tips.
   - L corner: inner channel `rChan` 2 mm and outer `rChan + wall`. A larger outer radius thins the wall to almost nothing at the diagonal.
+  - `rChan` is clamped to `0.95 · slot/2` in `buildConnector`. The channel is rounded with a morphological opening, which erased the whole channel when `slot ≤ 2·rChan`. This was a bug up to 1.2.0.
 - **Lead-in:** over the top 1.6 mm the whole part grows 0.5 mm per side, so the wall thickness stays constant.
 
 ## The owner's real setup (for context)
@@ -100,7 +110,7 @@ UI-only state (current tab and the "nel file unico" quantities) lives apart, in 
 - On segment `<line>` hit areas `locator.click` fails (zero-size bounding box). Click at coordinates converted from mm with `svg.getScreenCTM()`.
 - Check that downloaded STLs are watertight with `trimesh`.
 - For logic tests, extract the classic script and `require` it in Node. For geometry tests, use `npm install manifold-3d@3` and the ESM import, or import `vendor/manifold.js` directly with `pathToFileURL`.
-- On the owner's Windows PC there is no Playwright: use the app's built-in browser against `python -m http.server`, and capture README screenshots with headless Chrome (`chrome --headless=new --window-size=1440,900 --virtual-time-budget=15000 --blink-settings=preferredColorScheme=1 --screenshot=...`). Use a fresh `--user-data-dir`, so the page starts from the "Esempio" state.
+- On the owner's Windows PC there is no Playwright: use the app's built-in browser against `python -m http.server`, and capture README screenshots with headless Chrome. For a plain page: `chrome --headless=new --window-size=1440,900 --virtual-time-budget=15000 --blink-settings=preferredColorScheme=1 --screenshot=...`. When clicks are needed (05, or 09 with an "i" open), drive it through the DevTools protocol with a small Node script: `--remote-debugging-port`, Node's built-in `WebSocket`, `Runtime.evaluate` and `Page.captureScreenshot`. Use a fresh `--user-data-dir`, so the page starts from the "Esempio" state, and add a `?nocache=N` query in the built-in browser, which caches `index.html`.
 
 ## Known limitations and ideas
 
