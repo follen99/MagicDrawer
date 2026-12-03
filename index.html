@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Divisori per cassetti in cartone · progettista e connettori 3D</title>
+<title>MagicDrawer · divisori per cassetti in cartone e connettori 3D</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect x=%271%27 y=%271%27 width=%2714%27 height=%2714%27 rx=%272%27 fill=%27%23a9825a%27/%3E%3Cpath d=%27M6 1v14M1 7h14%27 stroke=%27%23fff%27 stroke-width=%271.6%27/%3E%3C/svg%3E">
 <meta name="description" content="Progetta le divisioni di un cassetto con strisce di cartone e connettori stampati in 3D: calcola pezzi, piano di taglio e genera gli STL.">
 <style>
@@ -57,7 +57,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outli
 #editor .seg-on{stroke:var(--board);stroke-linecap:butt}
 #editor .seg-off{stroke:var(--board-off);stroke-dasharray:5 5;stroke-width:1.5px;vector-effect:non-scaling-stroke}
 #editor .hit{stroke:transparent;cursor:pointer}
-#editor .hit:hover + .hover-ind, #editor .hit:hover{stroke:rgba(37,99,235,.18)}
+#editor .hit:hover{stroke:rgba(37,99,235,.16)}
 #editor .region{fill:transparent;cursor:pointer}
 #editor .region:hover{fill:rgba(37,99,235,.05)}
 #editor .region.sel{fill:rgba(37,99,235,.10)}
@@ -112,14 +112,32 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .status{font-size:12px;color:var(--ink3)}
 footer{padding:10px 20px 30px;color:var(--ink3);font-size:12px}
 .sr{position:absolute;left:-9999px}
+.ver{font-size:11px;font-weight:600;color:var(--acc);background:var(--acc-bg);border-radius:999px;padding:2px 8px;vertical-align:3px;margin-left:4px}
+.sl{margin:9px 0}
+.sl-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.sl-top label{font-size:13px;color:var(--ink2)}
+.sl-val{border:0;background:transparent;padding:1px 4px;margin-right:-4px;font-size:13px;font-weight:600;color:var(--ink);cursor:text;border-radius:5px;font-variant-numeric:tabular-nums}
+.sl-val:hover{background:var(--acc-bg);color:var(--acc)}
+.sl-edit{width:90px;text-align:right;padding:2px 6px;font-size:13px}
+.sl input[type=range]{width:100%;margin:4px 0 0;accent-color:var(--acc);height:18px}
+.sl small{display:block;color:var(--ink3);font-size:12px;margin-top:1px}
+.sheet-box{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:8px 0}
+.sheet-box .sh-top{display:flex;gap:6px;align-items:center}
+.sheet-box .sh-top input{flex:1}
+#editor .seg-on.sel{stroke:var(--sel)}
+#editor .seg-off.sel{stroke:var(--sel);stroke-width:2.5px}
+#editor .drawer.sel{stroke:var(--sel);stroke-width:2.5px}
+#editor .hit{cursor:move}
+#editor .node{cursor:move}
+
 @media print{header .hdr-actions,main,#confirm-bar,footer,button{display:none!important}#results{padding:0}.card{border:0}}
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>Divisori per cassetti in cartone</h1>
-    <p>Progetta gli scomparti, genera i connettori da stampare in 3D e ottieni la lista dei pezzi di cartone da tagliare.</p>
+    <h1>MagicDrawer <span class="ver" id="app-version"></span></h1>
+    <p>Divisori per cassetti in cartone: progetta gli scomparti, genera i connettori da stampare in 3D e ottieni la lista dei pezzi da tagliare.</p>
   </div>
   <div class="hdr-actions">
     <button id="b-undo" title="Annulla (Ctrl+Z)">↶ Annulla</button>
@@ -137,52 +155,7 @@ footer{padding:10px 20px 30px;color:var(--ink3);font-size:12px}
   <section id="params-col">
     <div class="card" id="params">
       <h2>Parametri</h2>
-      <details open><summary>Cassetto (misure interne)</summary>
-        <div class="f"><label for="p-dW">Larghezza (mm)</label><input id="p-dW" type="number" data-path="drawer.W" min="50" step="1"></div>
-        <div class="f"><label for="p-dD">Profondità (mm)</label><input id="p-dD" type="number" data-path="drawer.D" min="50" step="1"></div>
-        <div class="f"><label for="p-dH">Altezza (mm)</label><input id="p-dH" type="number" data-path="drawer.H" min="20" step="1"></div>
-      </details>
-      <details open><summary>Cartone e divisori</summary>
-        <div class="f"><label for="p-t">Spessore cartone (mm)</label><input id="p-t" type="number" data-path="board.t" min="0.5" step="0.1"><small>Spessore reale, non schiacciato.</small></div>
-        <div class="f"><label for="p-h">Altezza divisori (mm)</label><input id="p-h" type="number" data-path="board.h" min="10" step="1"></div>
-        <div class="f"><label for="p-clear">Gioco dalle pareti (mm)</label><input id="p-clear" type="number" data-path="board.clear" min="0" step="0.5"></div>
-        <div class="f"><label for="p-tol">Accorcia ogni pezzo di (mm)</label><input id="p-tol" type="number" data-path="board.tol" min="0" step="0.5"><small>Margine per tagli imprecisi.</small></div>
-        <label class="chk"><input type="checkbox" id="p-frame" data-path="frame"> Cornice perimetrale di cartone</label>
-        <div class="f"><label for="p-through">Agli incroci passa intero</label>
-          <select id="p-through" data-path="throughDefault"><option value="v">il verticale</option><option value="h">l'orizzontale</option></select>
-          <small>Vale per X e angoli L, modificabile nodo per nodo.</small></div>
-      </details>
-      <details open><summary>Connettori da stampare</summary>
-        <div class="f"><label for="p-slot">Larghezza fessura (mm)</label><input id="p-slot" type="number" data-path="conn.slot" min="0.5" step="0.1"><small>Un po' meno dello spessore: il cartone entra a pressione.</small></div>
-        <div class="f"><label for="p-depth">Profondità alloggio (mm)</label><input id="p-depth" type="number" data-path="conn.depth" min="2" step="0.5"></div>
-        <div class="f"><label for="p-base">Spessore base (mm)</label><input id="p-base" type="number" data-path="conn.base" min="0.4" step="0.2"></div>
-        <div class="f"><label for="p-arm">Lunghezza bracci (mm)</label><input id="p-arm" type="number" data-path="conn.arm" min="5" step="1"></div>
-        <div class="f"><label for="p-per">Pezzi per giunto</label><input id="p-per" type="number" data-path="conn.perJoint" min="1" max="2" step="1"><small>2 = uno sotto e uno sopra.</small></div>
-        <div class="f"><label for="p-wm">Spessore pareti</label>
-          <select id="p-wm" data-path="conn.wallMode"><option value="slicer">dallo slicer</option><option value="manual">manuale</option></select></div>
-        <div id="wall-slicer">
-          <div class="f"><label for="p-loops">Wall loops (per lato)</label><input id="p-loops" type="number" data-path="conn.loops" min="1" max="6" step="1"></div>
-          <div class="f"><label for="p-wo">Larghezza parete esterna</label><input id="p-wo" type="number" data-path="conn.wOuter" min="0.2" step="0.01"></div>
-          <div class="f"><label for="p-wi">Larghezza parete interna</label><input id="p-wi" type="number" data-path="conn.wInner" min="0.2" step="0.01"></div>
-          <div class="f"><label for="p-lh">Altezza layer</label><input id="p-lh" type="number" data-path="conn.layer" min="0.05" step="0.02"></div>
-        </div>
-        <div id="wall-manual" class="f"><label for="p-wman">Spessore parete (mm)</label><input id="p-wman" type="number" data-path="conn.wallManual" min="0.4" step="0.05"></div>
-        <div class="calc" id="wall-calc"></div>
-        <details><summary>Raccordi e invito</summary>
-          <div class="f"><label for="p-rb">Raccordo tra i bracci</label><input id="p-rb" type="number" data-path="conn.rBetween" min="0" step="0.5"></div>
-          <div class="f"><label for="p-rc">Raccordo all'incrocio</label><input id="p-rc" type="number" data-path="conn.rCross" min="0" step="0.5"></div>
-          <div class="f"><label for="p-rch">Raccordo angolo L</label><input id="p-rch" type="number" data-path="conn.rChan" min="0" step="0.5"><small>Interno del canale; l'esterno è questo + spessore parete.</small></div>
-          <div class="f"><label for="p-fl">Invito: allargamento (mm)</label><input id="p-fl" type="number" data-path="conn.flare" min="0" step="0.1"></div>
-          <div class="f"><label for="p-flh">Invito: altezza (mm)</label><input id="p-flh" type="number" data-path="conn.flareH" min="0.2" step="0.2"></div>
-        </details>
-      </details>
-      <details><summary>Fogli di cartone disponibili</summary>
-        <div class="sheet-list" id="sheet-list"></div>
-        <button class="small" id="b-add-sheet">+ Aggiungi foglio</button>
-        <div class="f"><label for="p-kerf">Spessore taglio (mm)</label><input id="p-kerf" type="number" data-path="cut.kerf" min="0" step="0.5"></div>
-        <div class="f"><label for="p-trim">Rifilo bordi (mm)</label><input id="p-trim" type="number" data-path="cut.trim" min="0" step="1"></div>
-        <label class="chk"><input type="checkbox" data-path="cut.allowCross"> Se serve, usa anche il verso contrario ai canali</label>
-      </details>
+      <div id="params-body"></div>
     </div>
   </section>
 
@@ -192,12 +165,13 @@ footer{padding:10px 20px 30px;color:var(--ink3);font-size:12px}
       <button id="b-addv">+ Divisore verticale</button>
       <button id="b-addh">+ Divisore orizzontale</button>
       <span class="sep"></span>
-      <span class="hint">Clic su un tratto per toglierlo o rimetterlo · trascina le maniglie · clic su uno scomparto o su un nodo per modificarlo</span>
+      <span class="hint" id="target-hint"></span>
     </div>
     <div id="editor-wrap"><svg id="editor" role="img" aria-label="Pianta del cassetto con i divisori"></svg></div>
     <div class="legend">
       <span><i style="background:var(--board)"></i>cartone</span>
-      <span><i style="background:var(--board-off)"></i>tratto tolto (clic per rimetterlo)</span>
+      <span><i style="background:var(--board-off)"></i>tratto tolto</span>
+      <span><i style="background:var(--sel)"></i>selezione (Ctrl/⌘ + clic per aggiungere)</span>
       <span><i style="background:var(--cL)"></i>L</span><span><i style="background:var(--cT)"></i>T</span>
       <span><i style="background:var(--cX)"></i>X</span><span><i style="background:var(--cI)"></i>I (giunta)</span>
     </div>
@@ -750,11 +724,120 @@ function addFullLine(st, o) {
   return addLine(st, o, (along[bi].pos + along[bi + 1].pos) / 2);
 }
 
-if (typeof module !== 'undefined') module.exports = { addLine, removeLine, cleanup, moveLine, toggleSeg, splitRegion, resizeRegion, addFullLine, minGap, defaultState, emptyState, analyze, groupPieces, packSheets, wallThickness, connParams, axes, frameInset, segKeyV, segKeyH, nodeKey, TYPES_INFO };
+// ===== v1.1: divisione locale, spostamento tratti e giunti =====
+function parseSegKey(k) { const [o, lid, a, b] = k.split(':'); return { o, lid, a, b }; }
+
+// Aggiunge un divisore SOLO dentro lo scomparto (anche non rettangolare)
+function addInRegion(st, region, o) {
+  const { vx, hy } = axes(st);
+  const cw = vx.length - 1;
+  const inReg = new Set(region.cells);
+  const g = minGap(st);
+  const along = o === 'v' ? vx : hy;
+  const lo = o === 'v' ? region.xL : region.yT, hi = o === 'v' ? region.xR : region.yB;
+  const center = (lo + hi) / 2;
+  // riusa una linea interna gia' presente (con tratti tolti) vicino al centro
+  const i0 = o === 'v' ? region.i0 : region.j0, i1 = o === 'v' ? region.i1 : region.j1;
+  let reuse = null;
+  for (let k = i0 + 1; k <= i1; k++) if (!along[k].b && Math.abs(along[k].pos - center) < g) reuse = along[k];
+  const cellIn = (i, j) => inReg.has(j * cw + i);
+  if (reuse) {
+    const k = along.indexOf(reuse);
+    if (o === 'v') { for (let j = region.j0; j <= region.j1; j++) if (cellIn(k - 1, j) && cellIn(k, j)) delete st.off[segKeyV(reuse.id, hy[j].id, hy[j + 1].id)]; }
+    else { for (let i = region.i0; i <= region.i1; i++) if (cellIn(i, k - 1) && cellIn(i, k)) delete st.off[segKeyH(reuse.id, vx[i].id, vx[i + 1].id)]; }
+    return reuse.id;
+  }
+  // colonna (o riga) della griglia che contiene il centro, con celle dello scomparto
+  let col = -1;
+  for (let k = i0; k <= i1; k++) if (along[k].pos < center && center < along[k + 1].pos) col = k;
+  const hasCells = (k) => o === 'v' ? [...Array(region.j1 - region.j0 + 1).keys()].some(d => cellIn(k, region.j0 + d)) : [...Array(region.i1 - region.i0 + 1).keys()].some(d => cellIn(region.i0 + d, k));
+  if (col < 0 || !hasCells(col)) {
+    let best = -1, bestW = 0;
+    for (let k = i0; k <= i1; k++) if (hasCells(k)) { const w = along[k + 1].pos - along[k].pos; if (w > bestW) { bestW = w; best = k; } }
+    col = best;
+  }
+  if (col < 0) return null;
+  let pos = (Math.max(along[col].pos, lo) + Math.min(along[col + 1].pos, hi)) / 2;
+  if (pos - along[col].pos < g || along[col + 1].pos - pos < g) return null;
+  const id = addLine(st, o, pos);
+  const ax = axes(st); const perp = o === 'v' ? ax.hy : ax.vx;
+  const NV = o === 'v' ? ax.vx : ax.hy; const ni = NV.findIndex(l => l.id === id);
+  // celle: la nuova linea divide la colonna col in due; attiva i tratti dove la vecchia colonna apparteneva allo scomparto
+  for (let j = 0; j < perp.length - 1; j++) {
+    const inside = o === 'v' ? cellIn(col, j) : cellIn(j, col);
+    const key = o === 'v' ? segKeyV(id, perp[j].id, perp[j + 1].id) : segKeyH(id, perp[j].id, perp[j + 1].id);
+    if (inside) delete st.off[key]; else st.off[key] = true;
+  }
+  return id;
+}
+
+// Sposta tratti selezionati (dx per i verticali, dy per gli orizzontali).
+// Se si spostano tutti i tratti di un divisore, si sposta il divisore intero.
+// Restituisce le nuove chiavi dei tratti spostati.
+function moveSegments(st, keys, dx, dy, snapTol) {
+  const groups = {};
+  for (const k of keys) { const p = parseSegKey(k); if (st.off[k]) continue; (groups[p.lid] ||= { o: p.o, segs: [] }).segs.push(p); }
+  const out = [];
+  const order = Object.entries(groups).sort((A, B) => {
+    const pa = lineObj(st, A[0])?.pos ?? 0, pb = lineObj(st, B[0])?.pos ?? 0;
+    const d = A[1].o === 'v' ? dx : dy; return d > 0 ? pb - pa : pa - pb;
+  });
+  for (const [lid, gr] of order) {
+    const o = gr.o, delta = o === 'v' ? dx : dy;
+    const line = lineObj(st, lid);
+    if (!line || Math.abs(delta) < 0.05) { gr.segs.forEach(p => out.push(`${o}:${lid}:${p.a}:${p.b}`)); continue; }
+    const enabled = lineSegs(st, lid).filter(k => !st.off[k]);
+    const all = enabled.every(k => gr.segs.some(p => `${o}:${lid}:${p.a}:${p.b}` === k));
+    if (all) { moveLine(st, lid, line.pos + delta); gr.segs.forEach(p => out.push(`${o}:${lid}:${p.a}:${p.b}`)); continue; }
+    const [blo, bhi] = bounds(st, o); const g = minGap(st);
+    let target = line.pos + delta;
+    target = Math.min(bhi - g, Math.max(blo + g, target));
+    // aggancio a un divisore parallelo vicino
+    const par = st.lines[o];
+    let snap = null, bestD = Infinity;
+    for (const l of par) { const d = Math.abs(l.pos - target); if (d < Math.max(snapTol, g) && d < bestD) { bestD = d; snap = l; } }
+    if (snap && snap.id === lid) { gr.segs.forEach(p => out.push(`${o}:${lid}:${p.a}:${p.b}`)); continue; }
+    let tid;
+    if (snap) tid = snap.id;
+    else {
+      tid = addLine(st, o, Math.round(target * 10) / 10);
+      for (const k of lineSegs(st, tid)) st.off[k] = true;
+    }
+    for (const p of gr.segs) {
+      st.off[`${o}:${lid}:${p.a}:${p.b}`] = true;
+      delete st.off[`${o}:${tid}:${p.a}:${p.b}`];
+      out.push(`${o}:${tid}:${p.a}:${p.b}`);
+    }
+  }
+  return out;
+}
+
+// Sposta i giunti selezionati: muove i divisori che passano per quei giunti
+function moveNodes(st, keys, dx, dy) {
+  const vs = new Set(), hs = new Set();
+  for (const k of keys) { const [, v, h] = k.split(':'); vs.add(v); hs.add(h); }
+  const doMove = (o, ids, d) => {
+    if (Math.abs(d) < 0.05) return;
+    const ls = [...ids].map(id => lineObj(st, id)).filter(Boolean).sort((a, b) => d > 0 ? b.pos - a.pos : a.pos - b.pos);
+    for (const l of ls) moveLine(st, l.id, l.pos + d);
+  };
+  doMove('v', vs, dx); doMove('h', hs, dy);
+}
+
+function lineObj(st, id) { const o = id[0]; return (st.lines[o] || []).find(l => l.id === id) || null; }
+function lineSegs(st, id) {
+  const o = id[0] === 'v' ? 'v' : 'h';
+  const { vx, hy } = axes(st); const perp = o === 'v' ? hy : vx; const r = [];
+  for (let j = 0; j < perp.length - 1; j++) r.push(o === 'v' ? segKeyV(id, perp[j].id, perp[j + 1].id) : segKeyH(id, perp[j].id, perp[j + 1].id));
+  return r;
+}
+
+if (typeof module !== 'undefined') module.exports = { addInRegion, moveSegments, moveNodes, lineObj, lineSegs, addLine, removeLine, cleanup, moveLine, toggleSeg, splitRegion, resizeRegion, addFullLine, minGap, defaultState, emptyState, analyze, groupPieces, packSheets, wallThickness, connParams, axes, frameInset, segKeyV, segKeyH, nodeKey, TYPES_INFO };
 
 </script>
 <script type="module">
 // ===== Interfaccia =====
+const APP_VERSION = '1.1.0';
 const $ = (s) => document.querySelector(s);
 const fmt = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('it-IT', { maximumFractionDigits: d });
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -766,7 +849,8 @@ const STORE = 'divisori-cassetto-v1';
 
 let st = load() || defaultState();
 let A = null;
-let sel = null; // {k:'line'|'node'|'region', id}
+// selezione: null | {k:'all'} | {k:'region', id} | {k:'line', id} | {k:'segs', ids:[]} | {k:'nodes', ids:[]}
+let sel = null;
 const undo = [], redo = [];
 let wasm = null;
 
@@ -783,58 +867,162 @@ function commit(fn, { snap = true } = {}) {
 }
 function getPath(o, p) { return p.split('.').reduce((a, k) => a?.[k], o); }
 function setPath(o, p, v) { const ks = p.split('.'); const last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; }
+const isMulti = (e) => e.ctrlKey || e.metaKey || e.shiftKey;
+
+// ---------- cursore con valore modificabile ----------
+// Il valore accanto all'etichetta e' cliccabile per scrivere un numero esatto.
+// live(v): durante il trascinamento · done(v): a fine modifica
+function slider({ label, value, min, max, step = 1, unit = 'mm', digits, hint, live, done }) {
+  const dg = digits ?? (step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0);
+  const el = document.createElement('div'); el.className = 'sl';
+  const id = 'sl' + Math.random().toString(36).slice(2, 8);
+  el.innerHTML = `<div class="sl-top"><label for="${id}">${label}</label><button type="button" class="sl-val" title="Clic per inserire un valore esatto"></button></div>
+    <input type="range" id="${id}" min="${min}" max="${max}" step="${step}">${hint ? `<small>${hint}</small>` : ''}`;
+  const rng = el.querySelector('input'), btn = el.querySelector('.sl-val');
+  const show = (v) => { btn.textContent = `${fmt(v, dg)}${unit ? ' ' + unit : ''}`; };
+  const setVal = (v) => {
+    if (+rng.max < v) rng.max = v; if (+rng.min > v) rng.min = v;
+    rng.value = v; show(v);
+  };
+  setVal(value);
+  let started = false;
+  rng.addEventListener('input', () => { const v = parseFloat(rng.value); show(v); if (!started) { started = true; snapshot(); } live && live(v); });
+  rng.addEventListener('change', () => { const v = parseFloat(rng.value); started = false; done && done(v); });
+  btn.addEventListener('click', () => {
+    const inp = document.createElement('input');
+    inp.type = 'number'; inp.className = 'sl-edit'; inp.step = 'any'; inp.value = rng.value;
+    inp.setAttribute('aria-label', label);
+    btn.replaceWith(inp); inp.focus(); inp.select();
+    let closed = false;
+    const close = (ok) => {
+      if (closed) return; closed = true;
+      const v = parseFloat(inp.value);
+      inp.replaceWith(btn);
+      if (ok && isFinite(v)) {
+        const vv = Math.max(+min, v);
+        setVal(vv); snapshot(); live && live(vv); done && done(vv);
+      }
+    };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') close(true); else if (e.key === 'Escape') close(false); });
+    inp.addEventListener('blur', () => close(true));
+  });
+  el.setVal = (v) => { if (document.activeElement !== rng) setVal(v); };
+  el.setRange = (a, b) => { rng.min = a; rng.max = Math.max(b, +rng.value); };
+  return el;
+}
 
 // ---------- parametri ----------
-function bindParams() {
-  document.querySelectorAll('[data-path]').forEach(el => {
-    el.addEventListener('change', () => {
-      const p = el.dataset.path;
-      let v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? parseFloat(el.value) : el.value;
-      if (el.type === 'number' && !isFinite(v)) { renderParams(); return; }
-      if (el.type === 'number' && el.min !== '' && v < +el.min) v = +el.min;
-      if (el.type === 'number' && el.max !== '' && v > +el.max) v = +el.max;
-      commit(s => {
-        setPath(s, p, v);
-        if (p === 'drawer.W' || p === 'drawer.D' || p === 'frame' || p === 'board.t') clampLines(s);
-      });
+const PARAMS = [
+  { g: 'Cassetto (misure interne)', open: true, items: [
+    { p: 'drawer.W', l: 'Larghezza', min: 100, max: 1500, step: 1 },
+    { p: 'drawer.D', l: 'Profondità', min: 100, max: 1000, step: 1 },
+    { p: 'drawer.H', l: 'Altezza', min: 20, max: 400, step: 1 }] },
+  { g: 'Cartone e divisori', open: true, items: [
+    { p: 'board.t', l: 'Spessore cartone', min: 0.5, max: 15, step: 0.1, hint: 'Spessore reale, non schiacciato.' },
+    { p: 'board.h', l: 'Altezza divisori', min: 10, max: () => st.drawer.H, step: 1 },
+    { p: 'board.clear', l: 'Gioco dalle pareti', min: 0, max: 20, step: 0.5 },
+    { p: 'board.tol', l: 'Accorcia ogni pezzo di', min: 0, max: 5, step: 0.5, hint: 'Margine per tagli imprecisi.' },
+    { p: 'frame', type: 'check', l: 'Cornice perimetrale di cartone' },
+    { p: 'throughDefault', type: 'select', l: 'Agli incroci passa intero', opts: [['v', 'il verticale'], ['h', "l'orizzontale"]], hint: 'Vale per X e angoli L, modificabile giunto per giunto.' }] },
+  { g: 'Connettori da stampare', open: true, items: [
+    { p: 'conn.slot', l: 'Larghezza fessura', min: 0.5, max: 15, step: 0.1, hint: "Un po' meno dello spessore: il cartone entra a pressione." },
+    { p: 'conn.depth', l: 'Profondità alloggio', min: 2, max: 30, step: 0.5 },
+    { p: 'conn.base', l: 'Spessore base', min: 0.4, max: 5, step: 0.2 },
+    { p: 'conn.arm', l: 'Lunghezza bracci', min: 5, max: 80, step: 1 },
+    { p: 'conn.perJoint', l: 'Pezzi per giunto', min: 1, max: 2, step: 1, unit: '', hint: '2 = uno sotto e uno sopra.' },
+    { p: 'conn.wallMode', type: 'select', l: 'Spessore pareti', opts: [['slicer', 'dallo slicer'], ['manual', 'manuale']] },
+    { p: 'conn.loops', l: 'Wall loops (per lato)', min: 1, max: 6, step: 1, unit: '', show: () => st.conn.wallMode === 'slicer' },
+    { p: 'conn.wOuter', l: 'Larghezza parete esterna', min: 0.2, max: 1.2, step: 0.01, show: () => st.conn.wallMode === 'slicer' },
+    { p: 'conn.wInner', l: 'Larghezza parete interna', min: 0.2, max: 1.2, step: 0.01, show: () => st.conn.wallMode === 'slicer' },
+    { p: 'conn.layer', l: 'Altezza layer', min: 0.05, max: 0.6, step: 0.01, show: () => st.conn.wallMode === 'slicer' },
+    { p: 'conn.wallManual', l: 'Spessore parete', min: 0.4, max: 6, step: 0.05, show: () => st.conn.wallMode !== 'slicer' },
+    { type: 'calc' }] },
+  { g: 'Raccordi e invito', open: false, items: [
+    { p: 'conn.rBetween', l: 'Raccordo tra i bracci', min: 0, max: 20, step: 0.5 },
+    { p: 'conn.rCross', l: "Raccordo all'incrocio", min: 0, max: 10, step: 0.5 },
+    { p: 'conn.rChan', l: 'Raccordo angolo L', min: 0, max: 10, step: 0.5, hint: "Interno del canale; l'esterno è questo + spessore parete." },
+    { p: 'conn.flare', l: 'Invito: allargamento', min: 0, max: 2, step: 0.1 },
+    { p: 'conn.flareH', l: 'Invito: altezza', min: 0.2, max: 5, step: 0.2 }] },
+  { g: 'Fogli di cartone disponibili', open: false, items: [
+    { type: 'sheets' },
+    { p: 'cut.kerf', l: 'Spessore taglio', min: 0, max: 5, step: 0.5 },
+    { p: 'cut.trim', l: 'Rifilo bordi', min: 0, max: 30, step: 1 },
+    { p: 'cut.allowCross', type: 'check', l: 'Se serve, usa anche il verso contrario ai canali' }] },
+];
+const paramEls = [];
+function buildParams() {
+  const body = $('#params-body'); body.innerHTML = ''; paramEls.length = 0;
+  for (const grp of PARAMS) {
+    const d = document.createElement('details'); if (grp.open) d.open = true;
+    d.innerHTML = `<summary>${grp.g}</summary>`;
+    for (const it of grp.items) {
+      let el;
+      if (it.type === 'check') {
+        el = document.createElement('label'); el.className = 'chk';
+        el.innerHTML = `<input type="checkbox"> ${it.l}`;
+        el.querySelector('input').addEventListener('change', (e) => commit(s => { setPath(s, it.p, e.target.checked); if (it.p === 'frame') clampLines(s); }));
+        el.update = () => { el.querySelector('input').checked = !!getPath(st, it.p); };
+      } else if (it.type === 'select') {
+        el = document.createElement('div'); el.className = 'f';
+        el.innerHTML = `<label>${it.l}</label><select>${it.opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>${it.hint ? `<small>${it.hint}</small>` : ''}`;
+        el.querySelector('select').addEventListener('change', (e) => commit(s => setPath(s, it.p, e.target.value)));
+        el.update = () => { el.querySelector('select').value = getPath(st, it.p); };
+      } else if (it.type === 'calc') {
+        el = document.createElement('div'); el.className = 'calc';
+        el.update = () => {
+          const W = wallThickness(st.conn);
+          el.textContent = st.conn.wallMode === 'slicer'
+            ? `Parete ${fmt(W, 3)} mm = ${st.conn.loops} loop per lato (${2 * st.conn.loops} linee), riempimento 0%`
+            : `Parete ${fmt(W, 2)} mm`;
+        };
+      } else if (it.type === 'sheets') {
+        el = document.createElement('div'); el.id = 'sheet-list';
+        el.update = (full) => { if (full && !el.contains(document.activeElement) && !el.dataset.busy) renderSheets(el); };
+      } else {
+        const mx = typeof it.max === 'function' ? it.max() : it.max;
+        el = slider({
+          label: it.l, value: getPath(st, it.p), min: it.min, max: mx, step: it.step, unit: it.unit ?? 'mm', hint: it.hint,
+          live: (v) => { setPath(st, it.p, v); if (/drawer|board\.t/.test(it.p)) clampLines(st); renderLive(); },
+          done: () => { cleanup(st); save(); renderAll(); invalidateResults(); },
+        });
+        el.update = () => { el.setVal(getPath(st, it.p)); if (typeof it.max === 'function') el.setRange(it.min, it.max()); };
+      }
+      el.show = it.show;
+      d.appendChild(el); paramEls.push(el);
+    }
+    body.appendChild(d);
+  }
+}
+function renderSheets(box) {
+  box.innerHTML = `<div class="hint">«∥ canali» = lato parallelo alle onde interne del cartone: le strisce vengono tagliate in quel verso, il più rigido.</div>`;
+  st.sheets.forEach((s, i) => {
+    const b = document.createElement('div'); b.className = 'sheet-box';
+    b.innerHTML = `<div class="sh-top"><input type="text" value="${esc(s.name)}" aria-label="Nome foglio"><button class="small" aria-label="Rimuovi foglio">✕</button></div>`;
+    b.querySelector('input').addEventListener('change', (e) => commit(x => { x.sheets[i].name = e.target.value; }));
+    b.querySelector('button').addEventListener('click', () => commit(x => x.sheets.splice(i, 1)));
+    const mk = (k, l, min, max, step, unit) => slider({
+      label: l, value: s[k], min, max, step, unit,
+      live: (v) => { box.dataset.busy = 1; st.sheets[i][k] = v; renderLive(); },
+      done: () => { delete box.dataset.busy; save(); renderAll(); invalidateResults(); },
     });
+    b.append(mk('along', 'Lato ∥ canali', 50, 2000, 5, 'mm'), mk('across', 'Altro lato', 50, 2000, 5, 'mm'), mk('qty', 'Quantità', 0, 20, 1, 'pz'));
+    box.appendChild(b);
   });
+  const add = document.createElement('button'); add.className = 'small'; add.textContent = '+ Aggiungi foglio';
+  add.addEventListener('click', () => commit(x => x.sheets.push({ name: 'Foglio', along: 400, across: 600, qty: 1 })));
+  box.appendChild(add);
 }
 function clampLines(s) {
   for (const o of ['v', 'h']) {
-    const ls = [...s.lines[o]].sort((a, b) => a.pos - b.pos);
     const [lo, hi] = bounds(s, o); const g = minGap(s);
-    for (const l of ls) if (l.pos < lo + g || l.pos > hi - g) l.pos = Math.min(hi - g, Math.max(lo + g, l.pos));
+    for (const l of s.lines[o]) if (l.pos < lo + g || l.pos > hi - g) l.pos = Math.min(hi - g, Math.max(lo + g, l.pos));
   }
 }
-function renderParams() {
-  document.querySelectorAll('[data-path]').forEach(el => {
-    if (document.activeElement === el) return;
-    const v = getPath(st, el.dataset.path);
-    if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
-  });
-  const slicer = st.conn.wallMode === 'slicer';
-  $('#wall-slicer').style.display = slicer ? '' : 'none';
-  $('#wall-manual').style.display = slicer ? 'none' : '';
-  const W = wallThickness(st.conn);
-  $('#wall-calc').textContent = slicer
-    ? `Parete ${fmt(W, 3)} mm = ${st.conn.loops} loop per lato (${2 * st.conn.loops} linee), riempimento 0%`
-    : `Parete ${fmt(W, 2)} mm`;
-  // fogli
-  const sl = $('#sheet-list');
-  sl.innerHTML = `<div class="srow shead"><span>Nome</span><span title="Lato parallelo ai canali interni del cartone">∥ canali</span><span>altro lato</span><span>pz</span><span></span></div>` +
-    st.sheets.map((s, i) => `<div class="srow">
-      <input type="text" value="${esc(s.name)}" data-sheet="${i}" data-k="name" aria-label="Nome foglio">
-      <input type="number" value="${s.along}" min="10" data-sheet="${i}" data-k="along" aria-label="Lato parallelo ai canali (mm)">
-      <input type="number" value="${s.across}" min="10" data-sheet="${i}" data-k="across" aria-label="Altro lato (mm)">
-      <input type="number" value="${s.qty}" min="0" data-sheet="${i}" data-k="qty" aria-label="Quantità">
-      <button class="small" data-delsheet="${i}" aria-label="Rimuovi foglio">✕</button></div>`).join('') +
-    `<div class="hint">Misure in mm. «∥ canali» = lato parallelo alle onde interne del cartone: le strisce vengono tagliate in quel verso, il più rigido.</div>`;
-  sl.querySelectorAll('[data-sheet]').forEach(el => el.addEventListener('change', () => commit(s => {
-    const sh = s.sheets[+el.dataset.sheet]; const k = el.dataset.k;
-    sh[k] = k === 'name' ? el.value : Math.max(0, parseFloat(el.value) || 0);
-  })));
-  sl.querySelectorAll('[data-delsheet]').forEach(el => el.addEventListener('click', () => commit(s => s.sheets.splice(+el.dataset.delsheet, 1))));
+function renderParams(full = true) {
+  for (const el of paramEls) {
+    if (el.show) el.style.display = el.show() ? '' : 'none';
+    el.update && el.update(full);
+  }
 }
 
 // ---------- editor ----------
@@ -844,30 +1032,30 @@ function svgPt(evt) {
   const p = svg.createSVGPoint(); p.x = evt.clientX; p.y = evt.clientY;
   return p.matrixTransform(svg.getScreenCTM().inverse());
 }
+const selHas = (k, id) => sel?.k === k && (sel.ids ? sel.ids.includes(id) : sel.id === id);
+
 function renderEditor() {
   const { W, D } = st.drawer; const pad = view.pad;
   const vbW = W + 2 * pad, vbH = D + 2 * pad;
   svg.setAttribute('viewBox', `${-pad} ${-pad} ${vbW} ${vbH}`);
   const px = svg.clientWidth || 800;
-  view.scale = px / vbW; const u = 1 / view.scale; // 1 px in mm
+  view.scale = px / vbW; const u = 1 / view.scale;
   const fs = 12 * u, fsb = 13 * u, P = A.P;
   const t = st.board.t, o = P.slot / 2 + P.wall, TIP = P.slot / 2 + P.arm;
   let h = '';
+  h += `<rect data-bg="1" x="${-pad}" y="${-pad}" width="${vbW}" height="${vbH}" fill="transparent"/>`;
   h += `<text class="axis" x="${-pad + 4 * u}" y="${-pad + 14 * u}" font-size="${fs}">Retro ↑</text>`;
-  h += `<text class="axis" x="${W / 2}" y="${D + pad - 8 * u}" font-size="${fs}" text-anchor="middle">Fronte (maniglia) · ${fmt(W, 0)} × ${fmt(D, 0)} mm</text>`;
-  h += `<rect class="drawer" x="0" y="0" width="${W}" height="${D}" rx="${3 * u}"/>`;
-  // scomparti
+  h += `<text class="axis" x="${W / 2}" y="${D + pad - 8 * u}" font-size="${fs}" text-anchor="middle">Fronte (maniglia) · ${fmt(W, 0)} × ${fmt(D, 0)} mm · clic fuori dal cassetto = seleziona tutto</text>`;
+  h += `<rect class="drawer${sel?.k === 'all' ? ' sel' : ''}" x="0" y="0" width="${W}" height="${D}" rx="${3 * u}"/>`;
   for (const r of A.regions) {
-    const isSel = sel?.k === 'region' && sel.id === r.key;
+    const isSel = selHas('region', r.key);
     for (const c of r.cells) {
       const cw = A.vx.length - 1; const i = c % cw, j = Math.floor(c / cw);
       h += `<rect class="region${isSel ? ' sel' : ''}" data-region="${r.key}" x="${A.vx[i].pos}" y="${A.hy[j].pos}" width="${A.vx[i + 1].pos - A.vx[i].pos}" height="${A.hy[j + 1].pos - A.hy[j].pos}"/>`;
     }
   }
-  // guide delle linee interne
   for (const l of st.lines.v) h += `<line class="guide" x1="${l.pos}" y1="0" x2="${l.pos}" y2="${D}"/>`;
   for (const l of st.lines.h) h += `<line class="guide" x1="0" y1="${l.pos}" x2="${W}" y2="${l.pos}"/>`;
-  // connettori in scala reale
   for (const nd of A.nodeList) if (nd.conn) {
     const arms = [];
     if (nd.up) arms.push([nd.x - o, nd.y - TIP, 2 * o, TIP + o]);
@@ -876,17 +1064,14 @@ function renderEditor() {
     if (nd.right) arms.push([nd.x - o, nd.y - o, TIP + o, 2 * o]);
     h += `<g class="conn" fill="${COLORS[nd.conn]}">` + arms.map(a => `<rect x="${a[0]}" y="${a[1]}" width="${a[2]}" height="${a[3]}" rx="${Math.min(o, 2)}"/>`).join('') + `</g>`;
   }
-  // segmenti
   for (const s of A.segments) {
-    const hitW = Math.max(t, 14 * u);
-    if (s.on) h += `<line class="seg-on" x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}" stroke-width="${t}"/>`;
-    else h += `<line class="seg-off" x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}"/>`;
-    // il tratto cliccabile esclude le zone dei nodi
-    const sh = 9 * u;
+    const isSel = selHas('segs', s.key);
+    if (s.on) h += `<line class="seg-on${isSel ? ' sel' : ''}" x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}" stroke-width="${t}"/>`;
+    else h += `<line class="seg-off${isSel ? ' sel' : ''}" x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}"/>`;
+    const sh = 9 * u, hitW = Math.max(t, 14 * u);
     const [x1, y1, x2, y2] = s.o === 'v' ? [s.x1, s.y1 + sh, s.x2, s.y2 - sh] : [s.x1 + sh, s.y1, s.x2 - sh, s.y2];
-    h += `<line class="hit" data-seg="${s.key}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${hitW}"><title>${s.on ? 'Clic per togliere questo tratto' : 'Clic per rimettere questo tratto'}</title></line>`;
+    if ((s.o === 'v' ? y2 - y1 : x2 - x1) > 0) h += `<line class="hit" data-seg="${s.key}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${hitW}"><title>${s.on ? 'Tratto di cartone' : 'Tratto tolto'} · clic per selezionare, Ctrl/⌘ + clic per aggiungerlo, trascina per spostare</title></line>`;
   }
-  // etichette scomparti
   for (const r of A.regions) {
     const name = r.label || `Scomparto ${r.n}`;
     const dims = r.rect ? `${fmt(r.w, 0)} × ${fmt(r.d, 0)}` : 'forma irregolare';
@@ -895,114 +1080,201 @@ function renderEditor() {
     h += `<text class="rl" x="${r.cx}" y="${r.cy - 3 * u}" font-size="${fsb}" text-anchor="middle">${esc(nm)}</text>`;
     h += `<text class="rd" x="${r.cx}" y="${r.cy + 13 * u}" font-size="${fs}" text-anchor="middle">${dims}</text>`;
   }
-  // nodi
   for (const nd of A.nodeList) {
-    const isSel = sel?.k === 'node' && sel.id === nd.key;
+    const isSel = selHas('nodes', nd.key);
     const col = nd.conn ? COLORS[nd.conn] : 'var(--ink3)';
     const r = (nd.conn ? 8 : 5) * u;
     const mark = nd.mode !== 'auto' || nd.ov.through || nd.ov.gap !== undefined;
     h += `<g class="node${isSel ? ' sel' : ''}" data-node="${nd.key}"><circle cx="${nd.x}" cy="${nd.y}" r="${r}" fill="${col}"/>` +
       (nd.conn ? `<text x="${nd.x}" y="${nd.y + 4 * u}" font-size="${11 * u}" text-anchor="middle">${nd.conn}</text>` : '') +
       (mark ? `<circle cx="${nd.x + 7 * u}" cy="${nd.y - 7 * u}" r="${2.5 * u}" fill="var(--sel)"/>` : '') +
-      `<title>${TYPE_DESC[nd.type]}${nd.conn ? ' · connettore ' + nd.conn : ''}</title></g>`;
+      `<title>${TYPE_DESC[nd.type]}${nd.conn ? ' · connettore ' + nd.conn : ''} · clic per selezionare, trascina per spostare</title></g>`;
   }
-  // maniglie
-  for (const l of st.lines.v) {
-    const isSel = sel?.k === 'line' && sel.id === l.id;
-    h += `<rect class="handle${isSel ? ' sel' : ''}" data-handle="${l.id}" x="${l.pos - 9 * u}" y="${-pad + 26 * u}" width="${18 * u}" height="${14 * u}" rx="${4 * u}"><title>Trascina per spostare · clic per selezionare</title></rect>`;
-    h += `<text class="htxt" x="${l.pos + 12 * u}" y="${-pad + 37 * u}" font-size="${10.5 * u}">${fmt(l.pos, 0)}</text>`;
-  }
-  for (const l of st.lines.h) {
-    const isSel = sel?.k === 'line' && sel.id === l.id;
-    h += `<rect class="handle${isSel ? ' sel' : ''}" data-handle="${l.id}" x="${-pad + 6 * u}" y="${l.pos - 7 * u}" width="${18 * u}" height="${14 * u}" rx="${4 * u}"><title>Trascina per spostare · clic per selezionare</title></rect>`;
-    h += `<text class="htxt" x="${-pad + 15 * u}" y="${l.pos + 20 * u}" font-size="${10.5 * u}" text-anchor="middle">${fmt(l.pos, 0)}</text>`;
-  }
+  const vs = [...st.lines.v].sort((a, b) => a.pos - b.pos), hs = [...st.lines.h].sort((a, b) => a.pos - b.pos);
+  vs.forEach((l, k) => {
+    const isSel = selHas('line', l.id);
+    h += `<rect class="handle${isSel ? ' sel' : ''}" data-handle="${l.id}" x="${l.pos - 9 * u}" y="${-pad + 26 * u}" width="${18 * u}" height="${14 * u}" rx="${4 * u}"><title>Trascina per spostare tutto il divisore</title></rect>`;
+    const room = k < vs.length - 1 ? vs[k + 1].pos - l.pos : Infinity;
+    if (room > 46 * u || isSel) h += `<text class="htxt" x="${l.pos + 12 * u}" y="${-pad + 37 * u}" font-size="${10.5 * u}">${fmt(l.pos, 0)}</text>`;
+  });
+  hs.forEach((l, k) => {
+    const isSel = selHas('line', l.id);
+    h += `<rect class="handle${isSel ? ' sel' : ''}" data-handle="${l.id}" x="${-pad + 6 * u}" y="${l.pos - 7 * u}" width="${18 * u}" height="${14 * u}" rx="${4 * u}"><title>Trascina per spostare tutto il divisore</title></rect>`;
+    const room = k < hs.length - 1 ? hs[k + 1].pos - l.pos : Infinity;
+    if (room > 30 * u || isSel) h += `<text class="htxt" x="${-pad + 15 * u}" y="${l.pos + 20 * u}" font-size="${10.5 * u}" text-anchor="middle">${fmt(l.pos, 0)}</text>`;
+  });
   svg.innerHTML = h;
 }
 
+// --- interazione: selezione e trascinamento
 let drag = null;
+function toggleIn(kind, id, multi) {
+  if (multi && sel?.k === kind) {
+    if (sel.ids.includes(id)) { sel.ids = sel.ids.filter(x => x !== id); if (!sel.ids.length) sel = null; }
+    else sel.ids.push(id);
+  } else if (!selHas(kind, id)) sel = { k: kind, ids: [id] };
+  return sel?.k === kind && sel.ids.includes(id);
+}
 svg.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  const multi = isMulti(e);
+  const p0 = svgPt(e);
   const hd = e.target.closest('[data-handle]');
-  if (hd) {
-    const id = hd.dataset.handle;
-    drag = { id, moved: false, start: svgPt(e), snap: JSON.stringify(st) };
-    svg.setPointerCapture(e.pointerId);
-    e.preventDefault();
-  }
+  const sg = e.target.closest('[data-seg]');
+  const nd = e.target.closest('[data-node]');
+  const rg = e.target.closest('[data-region]');
+  let kind = null;
+  if (hd) { sel = { k: 'line', id: hd.dataset.handle }; kind = 'line'; }
+  else if (nd) { if (toggleIn('nodes', nd.dataset.node, multi)) kind = 'nodes'; }
+  else if (sg) { if (toggleIn('segs', sg.dataset.seg, multi)) kind = 'segs'; }
+  else if (rg) sel = { k: 'region', id: rg.dataset.region };
+  else if (e.target.closest('[data-bg]')) sel = { k: 'all' };
+  drag = kind ? { kind, p0, base: JSON.stringify(st), moved: false, ids: sel.ids ? [...sel.ids] : [sel.id] } : null;
+  if (drag) { svg.setPointerCapture(e.pointerId); e.preventDefault(); }
+  renderEditor(); renderInspector(); renderToolbar();
 });
 svg.addEventListener('pointermove', (e) => {
   if (!drag) return;
   const p = svgPt(e);
-  const o = drag.id[0];
-  const d = o === 'v' ? p.x - drag.start.x : p.y - drag.start.y;
-  if (!drag.moved && Math.abs(d) * view.scale < 3) return;
+  const dx = p.x - drag.p0.x, dy = p.y - drag.p0.y;
+  if (!drag.moved && Math.hypot(dx, dy) * view.scale < 4) return;
   drag.moved = true;
-  moveLine(st, drag.id, o === 'v' ? p.x : p.y);
-  sel = { k: 'line', id: drag.id };
-  A = analyze(st); renderEditor(); renderInspector(); renderSummary();
+  st = JSON.parse(drag.base);
+  if (drag.kind === 'line') {
+    const o = drag.ids[0][0]; const l = lineObj(st, drag.ids[0]);
+    moveLine(st, drag.ids[0], l.pos + (o === 'v' ? dx : dy));
+  } else if (drag.kind === 'segs') {
+    const ids = moveSegments(st, drag.ids, dx, dy, 8 / view.scale);
+    cleanup(st);
+    sel = { k: 'segs', ids };
+  } else if (drag.kind === 'nodes') {
+    moveNodes(st, drag.ids, dx, dy);
+  }
+  renderLive();
 });
-svg.addEventListener('pointerup', (e) => {
+svg.addEventListener('pointerup', () => {
   if (!drag) return;
   const d = drag; drag = null;
-  if (d.moved) { undo.push(d.snap); redo.length = 0; save(); invalidateResults(); renderAll(); }
-  else { sel = { k: 'line', id: d.id }; renderAll(); }
+  if (d.moved) {
+    undo.push(d.base); if (undo.length > 80) undo.shift(); redo.length = 0;
+    save(); invalidateResults();
+  }
+  renderAll();
 });
-svg.addEventListener('click', (e) => {
-  if (e.target.closest('[data-handle]')) return;
-  const sg = e.target.closest('[data-seg]');
-  if (sg) { commit(s => toggleSeg(s, sg.dataset.seg)); return; }
-  const nd = e.target.closest('[data-node]');
-  if (nd) { sel = { k: 'node', id: nd.dataset.node }; renderAll(); return; }
-  const rg = e.target.closest('[data-region]');
-  if (rg) { sel = { k: 'region', id: rg.dataset.region }; renderAll(); return; }
-  sel = null; renderAll();
-});
+
+// ---------- barra strumenti: divisione locale o globale ----------
+function currentRegion() { return sel?.k === 'region' ? A.regions.find(r => r.key === sel.id) : null; }
+function renderToolbar() {
+  const r = currentRegion();
+  $('#target-hint').innerHTML = r
+    ? `Aggiunge un divisore <b>solo nello scomparto «${esc(r.label || 'Scomparto ' + r.n)}»</b> · clic fuori dal cassetto per tornare a tutto il cassetto`
+    : `Aggiunge un divisore <b>su tutto il cassetto</b> · clic su uno scomparto per dividere solo quello`;
+}
+function addDivider(o) {
+  const r = currentRegion();
+  let id = null;
+  commit(s => { id = r ? addInRegion(s, r, o) : addFullLine(s, o); });
+  if (!id) { flash(r ? 'Lo scomparto è troppo piccolo per un altro divisore.' : 'Non c\'è spazio per un altro divisore.'); return; }
+  if (r) { const still = A.regions.find(x => x.key === r.key); sel = still ? { k: 'region', id: still.key } : null; renderAll(); }
+}
+function flash(msg) {
+  $('#target-hint').innerHTML = `<span style="color:var(--err)">${esc(msg)}</span>`;
+  setTimeout(renderToolbar, 2500);
+}
 
 // ---------- ispettore ----------
 function lineLabel(id) { return A.lineName[id] || id; }
+const afterSlide = () => { save(); renderAll(); invalidateResults(); };
 function renderInspector() {
   const el = $('#inspector');
+  const ranges = [...el.querySelectorAll('input[type=range]')];
+  const fi = ranges.indexOf(document.activeElement);
+  inspectorBody(el);
+  if (fi >= 0) el.querySelectorAll('input[type=range]')[fi]?.focus();
+}
+function inspectorBody(el) {
+  el.innerHTML = '';
+  const add = (html) => { el.insertAdjacentHTML('beforeend', html); };
   if (sel?.k === 'region') {
-    const r = A.regions.find(x => x.key === sel.id);
-    if (!r) { sel = null; return renderInspector(); }
-    el.innerHTML = `<p class="insp-title">Scomparto ${r.n}</p>
-      <div class="f"><label for="i-name">Nome</label><input id="i-name" type="text" value="${esc(r.label)}" placeholder="es. Calzini" style="grid-column:2"></div>
-      ${r.rect ? `
-      <div class="f"><label for="i-w">Larghezza netta (mm)</label><input id="i-w" type="number" step="1" value="${fmt(r.w, 1).replace(',', '.')}"></div>
-      <div class="f"><label for="i-d">Profondità netta (mm)</label><input id="i-d" type="number" step="1" value="${fmt(r.d, 1).replace(',', '.')}"></div>
-      <div class="hint">Le misure nette sono tra le facce del cartone. Cambiandole si sposta un divisore vicino.</div>
-      <p class="insp-title" style="margin-top:12px">Dividi questo scomparto</p>
-      <div class="row"><label class="hint" for="i-n">in</label><select id="i-n" style="width:64px">${[2, 3, 4, 5, 6].map(n => `<option>${n}</option>`).join('')}</select>
-      <button id="i-splitv">‖ verticalmente</button><button id="i-splith">═ orizzontalmente</button></div>`
-        : `<div class="msg warn">Scomparto non rettangolare: rimetti un tratto per dividerlo, oppure togline altri per unirlo ai vicini.</div>`}
-      <div id="i-msg"></div>
-      <p class="hint" style="margin-top:10px">Per unirlo a uno scomparto vicino, clicca il tratto di cartone in comune.</p>`;
+    const r = currentRegion();
+    if (!r) { sel = null; return inspectorBody(el); }
+    add(`<p class="insp-title">${esc(r.label || 'Scomparto ' + r.n)}</p>
+      <div class="f"><label for="i-name">Nome</label><input id="i-name" type="text" value="${esc(r.label)}" placeholder="es. Calzini" style="grid-column:2"></div>`);
     $('#i-name').addEventListener('change', (e) => commit(s => { if (e.target.value.trim()) s.labels[r.key] = e.target.value.trim(); else delete s.labels[r.key]; }));
     if (r.rect) {
-      const rs = (o, v) => { let res; commit(s => { res = resizeRegion(s, r, o, v); }); if (res !== true) { $('#i-msg').innerHTML = `<div class="msg warn">Non posso: ${res}.</div>`; } };
-      $('#i-w').addEventListener('change', e => rs('v', parseFloat(e.target.value)));
-      $('#i-d').addEventListener('change', e => rs('h', parseFloat(e.target.value)));
-      const sp = (o) => { const n = +$('#i-n').value; let ok; commit(s => { ok = splitRegion(s, r, o, n); }); if (!ok) $('#i-msg').innerHTML = `<div class="msg warn">Lo scomparto è troppo piccolo per ${n} parti.</div>`; };
-      $('#i-splitv').addEventListener('click', () => sp('v'));
-      $('#i-splith').addEventListener('click', () => sp('h'));
-    }
+      const key = r.key;
+      const mk = (o, l, v, mx) => slider({
+        label: l, value: Math.round(v * 10) / 10, min: 10, max: mx, step: 1,
+        live: (val) => { const rr = A.regions.find(x => x.key === key) || r; resizeRegion(st, rr, o, val); renderLive(); },
+        done: afterSlide,
+      });
+      el.append(mk('v', 'Larghezza netta', r.w, st.drawer.W), mk('h', 'Profondità netta', r.d, st.drawer.D));
+      add(`<div class="hint">Misure tra le facce del cartone. Cambiandole si sposta un divisore vicino.</div>`);
+    } else add(`<div class="msg warn">Scomparto non rettangolare: le misure non si impostano direttamente.</div>`);
+    add(`<p class="insp-title" style="margin-top:12px">Dividi solo questo scomparto</p>
+      <div class="hint">Usa i pulsanti «+ Divisore» in alto, oppure dividilo in parti uguali:</div>
+      <div class="row"><select id="i-n" style="width:64px" aria-label="Numero di parti">${[2, 3, 4, 5, 6].map(n => `<option>${n}</option>`).join('')}</select>
+      <button id="i-splitv">‖ in verticale</button><button id="i-splith">═ in orizzontale</button></div><div id="i-msg"></div>
+      <p class="hint" style="margin-top:10px">Per unirlo a uno scomparto vicino: seleziona il tratto di cartone in comune e premi «Togli» (o Canc).</p>`);
+    const sp = (o) => { const n = +$('#i-n').value; let ok; commit(s => { ok = r.rect ? splitRegion(s, r, o, n) : !!addInRegion(s, r, o); }); if (!ok) $('#i-msg').innerHTML = `<div class="msg warn">Lo scomparto è troppo piccolo per ${n} parti.</div>`; };
+    $('#i-splitv').addEventListener('click', () => sp('v'));
+    $('#i-splith').addEventListener('click', () => sp('h'));
     return;
   }
   if (sel?.k === 'line') {
-    const o = sel.id[0]; const l = st.lines[o]?.find(x => x.id === sel.id);
-    if (!l) { sel = null; return renderInspector(); }
-    el.innerHTML = `<p class="insp-title">${lineLabel(l.id)}</p>
-      <div class="f"><label for="i-pos">Posizione (mm)</label><input id="i-pos" type="number" step="0.5" value="${l.pos}"></div>
-      <div class="hint">Asse del cartone, misurato dalla parete ${o === 'v' ? 'sinistra' : 'del retro'} del cassetto.</div>
-      <div class="row"><button id="i-all">Attiva tutto il divisore</button><button id="i-del">Elimina divisore</button></div>`;
-    $('#i-pos').addEventListener('change', e => commit(s => moveLine(s, l.id, parseFloat(e.target.value))));
+    const l = lineObj(st, sel.id);
+    if (!l) { sel = null; return inspectorBody(el); }
+    const o = l.id[0]; const [lo, hi] = bounds(st, o);
+    add(`<p class="insp-title">${lineLabel(l.id)}</p>`);
+    el.append(slider({
+      label: `Posizione dalla parete ${o === 'v' ? 'sinistra' : 'del retro'}`, value: l.pos, min: Math.ceil(lo), max: Math.floor(hi), step: 0.5,
+      hint: 'Asse del cartone.', live: (v) => { moveLine(st, l.id, v); renderLive(); }, done: afterSlide,
+    }));
+    add(`<div class="row"><button id="i-all">Rimetti tutto il divisore</button><button id="i-del">Elimina divisore</button></div>`);
     $('#i-del').addEventListener('click', () => { commit(s => removeLine(s, l.id)); sel = null; renderAll(); });
-    $('#i-all').addEventListener('click', () => commit(s => { for (const k of Object.keys(s.off)) if (k.split(':')[1] === l.id) delete s.off[k]; }));
+    $('#i-all').addEventListener('click', () => commit(s => { for (const k of lineSegs(s, l.id)) delete s.off[k]; }));
     return;
   }
-  if (sel?.k === 'node') {
-    const nd = A.nodes[sel.id];
-    if (!nd || !nd.type) { sel = null; return renderInspector(); }
+  if (sel?.k === 'segs') {
+    const segs = sel.ids.map(k => A.segments.find(s => s.key === k)).filter(Boolean);
+    if (!segs.length) { sel = null; return inspectorBody(el); }
+    const on = segs.filter(s => s.on), off = segs.filter(s => !s.on);
+    const len = (s) => s.o === 'v' ? s.y2 - s.y1 : s.x2 - s.x1;
+    add(`<p class="insp-title">${segs.length === 1 ? 'Tratto selezionato' : segs.length + ' tratti selezionati'}</p>
+      <div class="hint">${segs.map(s => `${s.o === 'v' ? '↕' : '↔'} ${esc(lineLabel(s.line))}, ${fmt(len(s), 0)} mm${s.on ? '' : ' (tolto)'}`).join('<br>')}</div>`);
+    const lines = [...new Set(on.map(s => s.line))], ors = [...new Set(on.map(s => s.o))];
+    if (on.length && lines.length === 1 && ors.length === 1 && lineObj(st, lines[0])) {
+      const lid = lines[0], o = ors[0];
+      const [lo, hi] = bounds(st, o);
+      const base = { st: null, keys: on.map(s => s.key), lid };
+      el.append(slider({
+        label: 'Posizione (asse)', value: lineObj(st, lid).pos, min: Math.ceil(lo), max: Math.floor(hi), step: 0.5,
+        hint: 'Sposta solo i tratti selezionati: diventano un divisore a sé o si uniscono a un divisore vicino.',
+        live: (v) => {
+          if (!base.st) base.st = JSON.stringify(st);
+          st = JSON.parse(base.st);
+          const lp = lineObj(st, base.lid).pos;
+          const ids = moveSegments(st, base.keys, o === 'v' ? v - lp : 0, o === 'h' ? v - lp : 0, 0.5);
+          cleanup(st); sel = { k: 'segs', ids }; renderLive();
+        },
+        done: () => { base.st = null; afterSlide(); },
+      }));
+    } else if (on.length) add(`<div class="hint" style="margin-top:6px">Trascinali nel disegno per spostarli: i verticali si muovono in orizzontale, gli orizzontali in verticale.</div>`);
+    add(`<div class="row">${on.length ? `<button id="i-off">Togli ${on.length > 1 ? 'i tratti' : 'il tratto'}</button>` : ''}${off.length ? `<button id="i-on">Rimetti ${off.length > 1 ? 'i tratti' : 'il tratto'}</button>` : ''}</div>
+      <p class="hint">Ctrl/⌘ + clic per aggiungere o togliere tratti dalla selezione · Canc toglie i tratti selezionati.</p>`);
+    $('#i-off')?.addEventListener('click', () => { const ks = on.map(s => s.key); commit(s => ks.forEach(k => { s.off[k] = true; })); sel = null; renderAll(); });
+    $('#i-on')?.addEventListener('click', () => { const ks = off.map(s => s.key); commit(s => ks.forEach(k => { delete s.off[k]; })); });
+    return;
+  }
+  if (sel?.k === 'nodes') {
+    const nds = sel.ids.map(k => A.nodes[k]).filter(n => n && n.type);
+    if (!nds.length) { sel = null; return inspectorBody(el); }
+    if (nds.length > 1) {
+      add(`<p class="insp-title">${nds.length} giunti selezionati</p><div class="hint">${nds.map(n => TYPE_DESC[n.type] + (n.conn ? ' (' + n.conn + ')' : '')).join('<br>')}</div>
+        <p class="hint" style="margin-top:8px">Trascinali per spostare insieme i divisori che li attraversano: gli altri giunti sugli stessi divisori si adattano.</p>`);
+      return;
+    }
+    const nd = nds[0];
     const canThrough = nd.type === 'X' || nd.type === 'L';
     const canSplit = nd.type === 'X' || nd.type === 'T' || nd.type === 'S';
     const hasConnType = ['X', 'T', 'L'].includes(nd.type);
@@ -1014,34 +1286,45 @@ function renderInspector() {
         ${hasConnType ? `<option value="none"${nd.mode === 'none' ? ' selected' : ''}>nessun connettore</option>` : ''}
         ${canSplit ? `<option value="split"${nd.mode === 'split' ? ' selected' : ''}>${nd.type === 'S' ? 'giunta I: spezza il cartone qui' : 'spezza qui il cartone passante'}</option>` : ''}
       </select></div>`;
-      if (nd.type === 'S') html += `<div class="hint">Utile quando un pezzo è più lungo del foglio di cartone: lo divide in due e aggiunge un connettore dritto.</div>`;
+      if (nd.type === 'S') html += `<div class="hint">Utile quando un pezzo è più lungo del foglio: lo divide in due e aggiunge un connettore dritto.</div>`;
       if (nd.type === 'T') html += `<div class="hint">Nel T passa intero il cartone della barra (${nd.bar === 'h' ? 'orizzontale' : 'verticale'}); il gambo ci arriva contro.</div>`;
     }
-    if (canThrough) {
-      html += `<p class="hint" style="margin:10px 0 2px">Quale cartone passa intero?</p><div class="radio">
+    if (canThrough) html += `<p class="hint" style="margin:10px 0 2px">Quale cartone passa intero?</p><div class="radio">
         <label><input type="radio" name="thr" value="v"${nd.through === 'v' ? ' checked' : ''}> verticale</label>
         <label><input type="radio" name="thr" value="h"${nd.through === 'h' ? ' checked' : ''}> orizzontale</label></div>`;
-    }
-    if (nd.type === 'W') {
-      html += `<div class="f"><label for="i-gap">Distanza dalla parete (mm)</label><input id="i-gap" type="number" min="0" step="0.5" value="${nd.gap}"></div>
-        <div class="hint">Se il foglio è più corto del cassetto, aumenta questa distanza per accorciare il pezzo.</div>`;
-    }
     if (nd.type === 'E') html += `<div class="hint">Il cartone finisce qui senza appoggio. Va bene per mezze pareti, ma non è bloccato.</div>`;
-    if (nd.mode !== 'auto' || nd.ov.through || nd.ov.gap !== undefined) html += `<div class="row"><button id="i-reset">Ripristina automatico</button></div>`;
-    el.innerHTML = html;
+    add(html);
     const upd = (fn) => commit(s => { s.nodes[nd.key] = s.nodes[nd.key] || {}; fn(s.nodes[nd.key]); if (!Object.keys(s.nodes[nd.key]).length) delete s.nodes[nd.key]; });
+    if (nd.type === 'W') {
+      el.append(slider({
+        label: 'Distanza dalla parete', value: nd.gap, min: 0, max: 100, step: 0.5,
+        hint: 'Se il foglio è più corto del cassetto, aumentala per accorciare il pezzo.',
+        live: (v) => { st.nodes[nd.key] = { ...(st.nodes[nd.key] || {}), gap: v }; renderLive(); },
+        done: (v) => { if (v === st.board.clear && st.nodes[nd.key]) { delete st.nodes[nd.key].gap; if (!Object.keys(st.nodes[nd.key]).length) delete st.nodes[nd.key]; } afterSlide(); },
+      }));
+    }
+    const [vid, hid] = nd.key.split(':').slice(1);
+    if (lineObj(st, vid)) { const [a, b] = bounds(st, 'v'); el.append(slider({ label: 'Posizione orizzontale', value: lineObj(st, vid).pos, min: Math.ceil(a), max: Math.floor(b), step: 0.5, live: (v) => { moveLine(st, vid, v); renderLive(); }, done: afterSlide })); }
+    if (lineObj(st, hid)) { const [a, b] = bounds(st, 'h'); el.append(slider({ label: 'Posizione verticale', value: lineObj(st, hid).pos, min: Math.ceil(a), max: Math.floor(b), step: 0.5, live: (v) => { moveLine(st, hid, v); renderLive(); }, done: afterSlide })); }
+    if (nd.mode !== 'auto' || nd.ov.through || nd.ov.gap !== undefined) add(`<div class="row"><button id="i-reset">Ripristina automatico</button></div>`);
+    add(`<p class="hint" style="margin-top:8px">Trascina il giunto nel disegno: si spostano i divisori che lo attraversano. Ctrl/⌘ + clic per selezionarne altri.</p>`);
     $('#i-mode')?.addEventListener('change', e => upd(n => { if (e.target.value === 'auto') delete n.mode; else n.mode = e.target.value; }));
     el.querySelectorAll('input[name=thr]').forEach(r => r.addEventListener('change', e => upd(n => { if (e.target.value === st.throughDefault) delete n.through; else n.through = e.target.value; })));
-    $('#i-gap')?.addEventListener('change', e => upd(n => { const v = parseFloat(e.target.value); if (!isFinite(v) || v === st.board.clear) delete n.gap; else n.gap = Math.max(0, v); }));
     $('#i-reset')?.addEventListener('click', () => commit(s => delete s.nodes[nd.key]));
     return;
   }
-  el.innerHTML = `<p class="insp-title">Come si usa</p><ul class="tips">
-    <li><b>Clic su uno scomparto</b> per dargli un nome, ridimensionarlo o dividerlo.</li>
-    <li><b>Clic su un tratto di cartone</b> per toglierlo e unire due scomparti. Clic sul tratteggio per rimetterlo.</li>
-    <li><b>Trascina le maniglie</b> sul bordo per spostare un divisore.</li>
-    <li><b>Clic su un nodo</b> per cambiare il connettore, scegliere quale cartone passa intero o spezzare un pezzo troppo lungo.</li>
-    <li>Le misure nel disegno sono <b>nette</b>, tra le facce del cartone.</li></ul>`;
+  if (sel?.k === 'all') {
+    add(`<p class="insp-title">Tutto il cassetto</p>
+      <div class="hint">${fmt(st.drawer.W, 0)} × ${fmt(st.drawer.D, 0)} × ${fmt(st.drawer.H, 0)} mm · ${A.regions.length} scomparti</div>
+      <p class="hint" style="margin-top:8px">I pulsanti «+ Divisore» aggiungono un divisore da parete a parete.</p>`);
+    return;
+  }
+  add(`<p class="insp-title">Come si usa</p><ul class="tips">
+    <li><b>Clic su uno scomparto</b>: vedi le misure, gli dai un nome, lo ridimensioni. I pulsanti «+ Divisore» aggiungono un divisore solo lì dentro.</li>
+    <li><b>Clic fuori dal cassetto</b>: selezioni tutto e i pulsanti aggiungono divisori da parete a parete.</li>
+    <li><b>Clic su un tratto di cartone</b> per selezionarlo (Ctrl/⌘ + clic per sceglierne altri), poi <b>trascinalo</b> per spostarlo. «Togli» o Canc lo eliminano.</li>
+    <li><b>Clic su un giunto</b> per cambiare il connettore; <b>trascinalo</b> per spostare i divisori che lo attraversano.</li>
+    <li>Clic sul valore di un cursore per scrivere una misura esatta.</li></ul>`);
 }
 
 // ---------- riepilogo ----------
@@ -1057,15 +1340,22 @@ function renderSummary() {
     <div class="stat"><b>${groups.length}</b><span>misure diverse</span></div></div>`;
   h += `<div class="tags">${types.map(([k, n]) => `<span class="tag" style="background:${COLORS[k]}">${k}: ${n} giunt${n > 1 ? 'i' : 'o'} → ${n * per} pz</span>`).join('') || '<span class="hint">Nessun connettore</span>'}</div>`;
   const msgs = [...A.warn];
-  if (pack.unplaced.length) msgs.push({ lvl: 'err', msg: `${pack.unplaced.length} pezz${pack.unplaced.length > 1 ? 'i non entrano' : 'o non entra'} nei fogli: ${pack.unplaced.map(p => `${p.name} (${fmt(p.len)} mm)`).join(', ')}. Lungo i canali il massimo è ${fmt(pack.maxAlong, 0)} mm: aggiungi fogli, spezza il pezzo a un nodo (giunta) o accorcialo dalla parete.` });
+  if (pack.unplaced.length) msgs.push({ lvl: 'err', msg: `${pack.unplaced.length} pezz${pack.unplaced.length > 1 ? 'i non entrano' : 'o non entra'} nei fogli: ${pack.unplaced.map(p => `${p.name} (${fmt(p.len)} mm)`).join(', ')}. Lungo i canali il massimo è ${fmt(pack.maxAlong, 0)} mm: aggiungi fogli, spezza il pezzo a un giunto o accorcialo dalla parete.` });
   else if (A.pieces.length) msgs.push({ lvl: 'ok', msg: `Tutti i pezzi entrano in ${pack.used.length} fogl${pack.used.length > 1 ? 'i' : 'io'} su ${pack.total}${pack.used.some(s => s.mode === 'across') ? ' (qualcuno nel verso contrario ai canali)' : ''}.` });
   h += msgs.map(w => `<div class="msg ${w.lvl}">${esc(w.msg)}</div>`).join('');
   $('#summary').innerHTML = h;
 }
 
+// render veloce durante i trascinamenti: non ricostruisce i cursori in uso
+function renderLive() {
+  A = analyze(st);
+  renderEditor(); renderSummary(); renderParams(false);
+}
 function renderAll() {
   A = analyze(st);
-  renderParams(); renderEditor(); renderInspector(); renderSummary();
+  if (sel?.k === 'segs') { sel.ids = sel.ids.filter(k => A.segments.some(s => s.key === k)); if (!sel.ids.length) sel = null; }
+  if (sel?.k === 'nodes') { sel.ids = sel.ids.filter(k => A.nodes[k]?.type); if (!sel.ids.length) sel = null; }
+  renderParams(); renderEditor(); renderInspector(); renderSummary(); renderToolbar();
   $('#b-undo').disabled = !undo.length; $('#b-redo').disabled = !redo.length;
 }
 
@@ -1212,31 +1502,36 @@ async function confirmAndGenerate() {
   });
 }
 
+
+
 // ---------- pulsanti ----------
-$('#b-addv').addEventListener('click', () => { let id; commit(s => { id = addFullLine(s, 'v'); }); if (id) { sel = { k: 'line', id }; renderAll(); } });
-$('#b-addh').addEventListener('click', () => { let id; commit(s => { id = addFullLine(s, 'h'); }); if (id) { sel = { k: 'line', id }; renderAll(); } });
+$('#b-addv').addEventListener('click', () => addDivider('v'));
+$('#b-addh').addEventListener('click', () => addDivider('h'));
 $('#b-undo').addEventListener('click', doUndo);
 $('#b-redo').addEventListener('click', doRedo);
 function doUndo() { if (!undo.length) return; redo.push(JSON.stringify(st)); st = JSON.parse(undo.pop()); save(); sel = null; renderAll(); invalidateResults(); }
 function doRedo() { if (!redo.length) return; undo.push(JSON.stringify(st)); st = JSON.parse(redo.pop()); save(); sel = null; renderAll(); invalidateResults(); }
-$('#b-example').addEventListener('click', () => { snapshot(); st = defaultState(); sel = null; save(); renderAll(); invalidateResults(); });
+$('#b-example').addEventListener('click', () => { snapshot(); st = defaultState(); sel = null; save(); buildParams(); renderAll(); invalidateResults(); });
 $('#b-new').addEventListener('click', () => { snapshot(); const keep = st; st = emptyState(); st.drawer = { ...keep.drawer }; st.board = { ...keep.board }; st.conn = { ...keep.conn }; st.sheets = JSON.parse(JSON.stringify(keep.sheets)); st.cut = { ...keep.cut }; sel = null; save(); renderAll(); invalidateResults(); });
-$('#b-add-sheet').addEventListener('click', () => commit(s => s.sheets.push({ name: 'Foglio', along: 400, across: 600, qty: 1 })));
 $('#b-export').addEventListener('click', () => download('progetto-divisori.json', JSON.stringify(st, null, 2), 'application/json'));
 $('#b-import').addEventListener('click', () => $('#f-import').click());
 $('#f-import').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  try { const s = JSON.parse(await f.text()); if (s.v !== 3 || !s.lines) throw 0; snapshot(); st = Object.assign(defaultState(), s); sel = null; save(); renderAll(); invalidateResults(); }
+  try { const s = JSON.parse(await f.text()); if (s.v !== 3 || !s.lines) throw 0; snapshot(); st = Object.assign(defaultState(), s); sel = null; save(); buildParams(); renderAll(); invalidateResults(); }
   catch (err) { alert('File di progetto non valido.'); }
   e.target.value = '';
 });
 $('#b-confirm').addEventListener('click', confirmAndGenerate);
 document.addEventListener('keydown', (e) => {
-  const inField = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+  const ae = document.activeElement;
+  const inField = ['INPUT', 'SELECT', 'TEXTAREA'].includes(ae?.tagName) && ae.type !== 'range' && ae.type !== 'checkbox';
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inField) { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !inField) { e.preventDefault(); doRedo(); }
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && !inField && sel?.k === 'line') { e.preventDefault(); commit(s => removeLine(s, sel.id)); sel = null; renderAll(); }
-  else if (e.key === 'Escape') { sel = null; renderAll(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && !inField) {
+    if (sel?.k === 'line') { e.preventDefault(); const id = sel.id; commit(s => removeLine(s, id)); sel = null; renderAll(); }
+    else if (sel?.k === 'segs') { e.preventDefault(); const ks = sel.ids; commit(s => ks.forEach(k => { s.off[k] = true; })); sel = null; renderAll(); }
+  }
+  else if (e.key === 'Escape' && !inField) { sel = null; renderAll(); }
 });
 new ResizeObserver(() => { if (A) renderEditor(); }).observe($('#editor-wrap'));
 
@@ -1255,7 +1550,8 @@ const enginePromise = (async () => {
 })();
 enginePromise.catch(() => { });
 
-bindParams();
+$('#app-version').textContent = 'v' + APP_VERSION;
+buildParams();
 renderAll();
 
 </script>
