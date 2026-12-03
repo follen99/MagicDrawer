@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Divisori per cassetti in cartone · progettista e connettori 3D</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect x=%271%27 y=%271%27 width=%2714%27 height=%2714%27 rx=%272%27 fill=%27%23a9825a%27/%3E%3Cpath d=%27M6 1v14M1 7h14%27 stroke=%27%23fff%27 stroke-width=%271.6%27/%3E%3C/svg%3E">
+<meta name="description" content="Progetta le divisioni di un cassetto con strisce di cartone e connettori stampati in 3D: calcola pezzi, piano di taglio e genera gli STL.">
+<style>
+:root{
+  --bg:#f6f5f1;--panel:#ffffff;--ink:#1d1d1b;--ink2:#5c5b57;--ink3:#8b8a85;--line:#e2e0d8;--line2:#cfccc2;
+  --acc:#2f6f62;--acc-bg:#e3f1ec;--err:#a8322d;--err-bg:#fbeaea;--warn:#8a5a0b;--warn-bg:#fbf1dc;
+  --cL:#1d9e75;--cT:#7f77dd;--cX:#d85a30;--cI:#ba7517;--board:#a9825a;--board-off:#c9c4b8;--drawer:#fbfaf7;--sel:#2563eb;
+  --r:10px;--fs:14px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#191917;--panel:#232321;--ink:#ecebe6;--ink2:#b3b1aa;--ink3:#86847d;--line:#34332f;--line2:#47463f;
+  --acc:#5dcaa5;--acc-bg:#16362d;--err:#f09595;--err-bg:#3a1b1b;--warn:#f2c46b;--warn-bg:#3a2d12;--drawer:#1e1e1c;--board:#c49a6c;--board-off:#55534c;--sel:#7aa7ff;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--fs)/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:18px;font-weight:600;margin:0;letter-spacing:-.01em}
+header p{margin:0;color:var(--ink2);font-size:13px}
+.hdr-actions{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}
+button,.btn{font:inherit;font-size:13px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer;line-height:1.3;white-space:nowrap}
+button:hover{border-color:var(--ink3)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+@media (prefers-color-scheme:dark){button.primary{color:#0d2a22}}
+button.small{padding:3px 8px;font-size:12px}
+button:disabled{opacity:.5;cursor:default}
+main{display:grid;grid-template-columns:300px minmax(0,1fr) 320px;gap:16px;padding:16px 20px;align-items:start}
+@media (max-width:1200px){main{grid-template-columns:280px minmax(0,1fr)} #inspector-col{grid-column:1 / -1}}
+@media (max-width:800px){main{grid-template-columns:1fr;padding:12px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.card + .card{margin-top:12px}
+.card h2{font-size:14px;font-weight:600;margin:0 0 10px}
+details{border-bottom:1px solid var(--line);padding:8px 0}
+details:last-child{border-bottom:0}
+summary{cursor:pointer;font-weight:600;font-size:13px;list-style:none;display:flex;align-items:center;gap:6px}
+summary::before{content:"▸";color:var(--ink3);font-size:11px;transition:transform .15s}
+details[open] summary::before{transform:rotate(90deg)}
+.f{display:grid;grid-template-columns:1fr 92px;align-items:center;gap:6px;margin:7px 0}
+.f label{font-size:13px;color:var(--ink2)}
+.f small{grid-column:1 / -1;color:var(--ink3);font-size:12px;margin-top:-4px}
+input[type=number],input[type=text],select{font:inherit;font-size:13px;width:100%;padding:5px 7px;border:1px solid var(--line2);border-radius:7px;background:var(--panel);color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.chk{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px;color:var(--ink2)}
+.calc{font-size:12px;color:var(--acc);background:var(--acc-bg);border-radius:6px;padding:4px 8px;margin:6px 0}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}
+.toolbar .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.hint{color:var(--ink3);font-size:12px}
+#editor-wrap{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:8px;touch-action:none}
+#editor{width:100%;display:block;user-select:none;-webkit-user-select:none}
+#editor .drawer{fill:var(--drawer);stroke:var(--ink3);stroke-width:1.2px;vector-effect:non-scaling-stroke}
+#editor .guide{stroke:var(--line2);stroke-dasharray:3 4;stroke-width:1px;vector-effect:non-scaling-stroke}
+#editor .seg-on{stroke:var(--board);stroke-linecap:butt}
+#editor .seg-off{stroke:var(--board-off);stroke-dasharray:5 5;stroke-width:1.5px;vector-effect:non-scaling-stroke}
+#editor .hit{stroke:transparent;cursor:pointer}
+#editor .hit:hover + .hover-ind, #editor .hit:hover{stroke:rgba(37,99,235,.18)}
+#editor .region{fill:transparent;cursor:pointer}
+#editor .region:hover{fill:rgba(37,99,235,.05)}
+#editor .region.sel{fill:rgba(37,99,235,.10)}
+#editor .rl{fill:var(--ink);font-weight:600;pointer-events:none}
+#editor .rd{fill:var(--ink2);pointer-events:none}
+#editor .conn{opacity:.55;pointer-events:none}
+#editor .node{cursor:pointer}
+#editor .node circle{stroke:var(--panel);vector-effect:non-scaling-stroke;stroke-width:1.5px}
+#editor .node text{fill:#fff;font-weight:700;pointer-events:none}
+#editor .node.sel circle{stroke:var(--sel);stroke-width:3px}
+#editor .handle{cursor:grab;fill:var(--panel);stroke:var(--ink2);stroke-width:1.2px;vector-effect:non-scaling-stroke}
+#editor .handle:hover,#editor .handle.sel{stroke:var(--sel);fill:var(--acc-bg)}
+#editor .htxt{fill:var(--ink3);pointer-events:none}
+#editor .axis{fill:var(--ink3)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--ink2);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.stat{background:var(--bg);border-radius:8px;padding:8px 10px}
+.stat b{display:block;font-size:20px;font-weight:600}
+.stat span{font-size:12px;color:var(--ink2)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tag{font-size:12px;border-radius:999px;padding:2px 9px;color:#fff;font-weight:600}
+.msg{font-size:12.5px;border-radius:8px;padding:7px 10px;margin:6px 0}
+.msg.warn{background:var(--warn-bg);color:var(--warn)}
+.msg.err{background:var(--err-bg);color:var(--err)}
+.msg.ok{background:var(--acc-bg);color:var(--acc)}
+.insp-title{font-weight:600;margin:0 0 6px}
+.radio{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.radio label{font-size:13px;display:flex;gap:5px;align-items:center;border:1px solid var(--line2);border-radius:7px;padding:4px 8px;cursor:pointer}
+.radio input{margin:0}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+ul.tips{margin:6px 0 0;padding-left:18px;color:var(--ink2);font-size:13px}
+ul.tips li{margin:3px 0}
+#results{padding:0 20px 30px}
+#results .card h2{font-size:16px}
+.conn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.conn-card{border:1px solid var(--line);border-radius:var(--r);padding:12px;background:var(--panel)}
+.conn-card canvas{width:100%;height:auto;background:var(--bg);border-radius:8px;display:block}
+.conn-card h3{margin:8px 0 2px;font-size:14px}
+.conn-card .meta{font-size:12px;color:var(--ink2)}
+.big{font-size:22px;font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--ink2);font-size:12px}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.sheets{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.sheet{border:1px solid var(--line);border-radius:var(--r);padding:10px;background:var(--panel)}
+.sheet h3{font-size:13px;margin:0 0 6px}
+.sheets svg{width:100%;height:auto}
+.sheet-list .srow{display:grid;grid-template-columns:1fr 60px 60px 42px 26px;gap:4px;margin:4px 0;align-items:center}
+.sheet-list .shead{font-size:11px;color:var(--ink3)}
+.status{font-size:12px;color:var(--ink3)}
+footer{padding:10px 20px 30px;color:var(--ink3);font-size:12px}
+.sr{position:absolute;left:-9999px}
+@media print{header .hdr-actions,main,#confirm-bar,footer,button{display:none!important}#results{padding:0}.card{border:0}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Divisori per cassetti in cartone</h1>
+    <p>Progetta gli scomparti, genera i connettori da stampare in 3D e ottieni la lista dei pezzi di cartone da tagliare.</p>
+  </div>
+  <div class="hdr-actions">
+    <button id="b-undo" title="Annulla (Ctrl+Z)">↶ Annulla</button>
+    <button id="b-redo" title="Ripeti (Ctrl+Y)">↷ Ripeti</button>
+    <button id="b-example">Esempio</button>
+    <button id="b-new">Nuovo vuoto</button>
+    <button id="b-export">Salva progetto</button>
+    <button id="b-import">Apri progetto</button>
+    <input type="file" id="f-import" accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<main>
+  <!-- PARAMETRI -->
+  <section id="params-col">
+    <div class="card" id="params">
+      <h2>Parametri</h2>
+      <details open><summary>Cassetto (misure interne)</summary>
+        <div class="f"><label for="p-dW">Larghezza (mm)</label><input id="p-dW" type="number" data-path="drawer.W" min="50" step="1"></div>
+        <div class="f"><label for="p-dD">Profondità (mm)</label><input id="p-dD" type="number" data-path="drawer.D" min="50" step="1"></div>
+        <div class="f"><label for="p-dH">Altezza (mm)</label><input id="p-dH" type="number" data-path="drawer.H" min="20" step="1"></div>
+      </details>
+      <details open><summary>Cartone e divisori</summary>
+        <div class="f"><label for="p-t">Spessore cartone (mm)</label><input id="p-t" type="number" data-path="board.t" min="0.5" step="0.1"><small>Spessore reale, non schiacciato.</small></div>
+        <div class="f"><label for="p-h">Altezza divisori (mm)</label><input id="p-h" type="number" data-path="board.h" min="10" step="1"></div>
+        <div class="f"><label for="p-clear">Gioco dalle pareti (mm)</label><input id="p-clear" type="number" data-path="board.clear" min="0" step="0.5"></div>
+        <div class="f"><label for="p-tol">Accorcia ogni pezzo di (mm)</label><input id="p-tol" type="number" data-path="board.tol" min="0" step="0.5"><small>Margine per tagli imprecisi.</small></div>
+        <label class="chk"><input type="checkbox" id="p-frame" data-path="frame"> Cornice perimetrale di cartone</label>
+        <div class="f"><label for="p-through">Agli incroci passa intero</label>
+          <select id="p-through" data-path="throughDefault"><option value="v">il verticale</option><option value="h">l'orizzontale</option></select>
+          <small>Vale per X e angoli L, modificabile nodo per nodo.</small></div>
+      </details>
+      <details open><summary>Connettori da stampare</summary>
+        <div class="f"><label for="p-slot">Larghezza fessura (mm)</label><input id="p-slot" type="number" data-path="conn.slot" min="0.5" step="0.1"><small>Un po' meno dello spessore: il cartone entra a pressione.</small></div>
+        <div class="f"><label for="p-depth">Profondità alloggio (mm)</label><input id="p-depth" type="number" data-path="conn.depth" min="2" step="0.5"></div>
+        <div class="f"><label for="p-base">Spessore base (mm)</label><input id="p-base" type="number" data-path="conn.base" min="0.4" step="0.2"></div>
+        <div class="f"><label for="p-arm">Lunghezza bracci (mm)</label><input id="p-arm" type="number" data-path="conn.arm" min="5" step="1"></div>
+        <div class="f"><label for="p-per">Pezzi per giunto</label><input id="p-per" type="number" data-path="conn.perJoint" min="1" max="2" step="1"><small>2 = uno sotto e uno sopra.</small></div>
+        <div class="f"><label for="p-wm">Spessore pareti</label>
+          <select id="p-wm" data-path="conn.wallMode"><option value="slicer">dallo slicer</option><option value="manual">manuale</option></select></div>
+        <div id="wall-slicer">
+          <div class="f"><label for="p-loops">Wall loops (per lato)</label><input id="p-loops" type="number" data-path="conn.loops" min="1" max="6" step="1"></div>
+          <div class="f"><label for="p-wo">Larghezza parete esterna</label><input id="p-wo" type="number" data-path="conn.wOuter" min="0.2" step="0.01"></div>
+          <div class="f"><label for="p-wi">Larghezza parete interna</label><input id="p-wi" type="number" data-path="conn.wInner" min="0.2" step="0.01"></div>
+          <div class="f"><label for="p-lh">Altezza layer</label><input id="p-lh" type="number" data-path="conn.layer" min="0.05" step="0.02"></div>
+        </div>
+        <div id="wall-manual" class="f"><label for="p-wman">Spessore parete (mm)</label><input id="p-wman" type="number" data-path="conn.wallManual" min="0.4" step="0.05"></div>
+        <div class="calc" id="wall-calc"></div>
+        <details><summary>Raccordi e invito</summary>
+          <div class="f"><label for="p-rb">Raccordo tra i bracci</label><input id="p-rb" type="number" data-path="conn.rBetween" min="0" step="0.5"></div>
+          <div class="f"><label for="p-rc">Raccordo all'incrocio</label><input id="p-rc" type="number" data-path="conn.rCross" min="0" step="0.5"></div>
+          <div class="f"><label for="p-rch">Raccordo angolo L</label><input id="p-rch" type="number" data-path="conn.rChan" min="0" step="0.5"><small>Interno del canale; l'esterno è questo + spessore parete.</small></div>
+          <div class="f"><label for="p-fl">Invito: allargamento (mm)</label><input id="p-fl" type="number" data-path="conn.flare" min="0" step="0.1"></div>
+          <div class="f"><label for="p-flh">Invito: altezza (mm)</label><input id="p-flh" type="number" data-path="conn.flareH" min="0.2" step="0.2"></div>
+        </details>
+      </details>
+      <details><summary>Fogli di cartone disponibili</summary>
+        <div class="sheet-list" id="sheet-list"></div>
+        <button class="small" id="b-add-sheet">+ Aggiungi foglio</button>
+        <div class="f"><label for="p-kerf">Spessore taglio (mm)</label><input id="p-kerf" type="number" data-path="cut.kerf" min="0" step="0.5"></div>
+        <div class="f"><label for="p-trim">Rifilo bordi (mm)</label><input id="p-trim" type="number" data-path="cut.trim" min="0" step="1"></div>
+        <label class="chk"><input type="checkbox" data-path="cut.allowCross"> Se serve, usa anche il verso contrario ai canali</label>
+      </details>
+    </div>
+  </section>
+
+  <!-- EDITOR -->
+  <section id="editor-col">
+    <div class="toolbar">
+      <button id="b-addv">+ Divisore verticale</button>
+      <button id="b-addh">+ Divisore orizzontale</button>
+      <span class="sep"></span>
+      <span class="hint">Clic su un tratto per toglierlo o rimetterlo · trascina le maniglie · clic su uno scomparto o su un nodo per modificarlo</span>
+    </div>
+    <div id="editor-wrap"><svg id="editor" role="img" aria-label="Pianta del cassetto con i divisori"></svg></div>
+    <div class="legend">
+      <span><i style="background:var(--board)"></i>cartone</span>
+      <span><i style="background:var(--board-off)"></i>tratto tolto (clic per rimetterlo)</span>
+      <span><i style="background:var(--cL)"></i>L</span><span><i style="background:var(--cT)"></i>T</span>
+      <span><i style="background:var(--cX)"></i>X</span><span><i style="background:var(--cI)"></i>I (giunta)</span>
+    </div>
+    <div id="confirm-bar" class="card" style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+      <button class="primary" id="b-confirm">Conferma progetto e genera STL</button>
+      <span class="status" id="engine-status">Carico il motore 3D…</span>
+    </div>
+  </section>
+
+  <!-- ISPETTORE + RIEPILOGO -->
+  <section id="inspector-col">
+    <div class="card" id="inspector"></div>
+    <div class="card" id="summary"></div>
+  </section>
+</main>
+
+<section id="results" hidden></section>
+<footer>Tutto avviene nel browser: nessun dato viene inviato. Il progetto si salva da solo in questo browser. Motore geometrico: <a href="https://github.com/elalish/manifold" target="_blank" rel="noopener">manifold-3d</a>.</footer>
+
+<script>
+// Geometria connettori: identica alla v3 (Python) ma in JS con manifold-3d (WASM).
+// buildConnector(wasm, type, P) -> { mesh:{vert:Float32Array, tri:Uint32Array}, outline:[[ [x,y],... ]], channels:[...] }
+function buildConnector(wasm, type, P) {
+  const { CrossSection, Manifold } = wasm;
+  const SEG = 64;
+  const S = P.slot, W = P.wall, B = P.base, D = P.depth;
+  const H = B + D, h = S / 2, o = h + W, TIP = h + P.arm;
+  const ext = TIP + 10;
+  const garbage = [];
+  const g = (x) => { garbage.push(x); return x; };
+  const rect = (x0, y0, x1, y1) => g(new CrossSection([[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]]));
+  const union = (arr) => g(CrossSection.union(arr));
+  const close = (cs, r) => r > 0 ? g(g(cs.offset(r, 'Round', 2, SEG)).offset(-r, 'Round', 2, SEG)) : cs;
+  const open = (cs, r) => r > 0 ? g(g(cs.offset(-r, 'Round', 2, SEG)).offset(r, 'Round', 2, SEG)) : cs;
+  const ARMS = { L: ['+x', '+y'], T: ['+x', '-x', '+y'], X: ['+x', '-x', '+y', '-y'], I: ['+x', '-x'] }[type];
+  const outerArm = { '+x': [-o, -o, TIP, o], '-x': [-TIP, -o, o, o], '+y': [-o, -o, o, TIP], '-y': [-o, -TIP, o, o] };
+  const chanArm = { '+x': [-h, -h, ext, h], '-x': [-ext, -h, h, h], '+y': [-h, -h, h, ext], '-y': [-h, -ext, h, h] };
+
+  let fp = union(ARMS.map(a => rect(...outerArm[a])));
+  fp = close(fp, P.rBetween);
+  fp = open(fp, Math.min(P.rTip, W * 0.999));
+  if (type === 'L') {
+    const rc = P.rChan + W;
+    const rb = g(rect(-o + rc, -o + rc, TIP + 30, TIP + 30).offset(rc, 'Round', 2, SEG));
+    fp = g(fp.intersect(rb));
+  }
+  let ch = union(ARMS.map(a => rect(...chanArm[a])));
+  ch = close(ch, P.rCross);
+  if (type === 'L') ch = open(ch, P.rChan);
+
+  const simp = (cs) => g(cs.simplify(0.01));
+  fp = simp(fp); ch = simp(ch);
+  const NSL = P.flare > 0 ? 8 : 0;
+  const zFl = H - (NSL ? P.flareH : 0);
+  const parts = [g(g(fp.extrude(zFl)))];
+  const cuts = [g(g(ch.extrude(zFl - B)).translate([0, 0, B]))];
+  for (let k = 0; k < NSL; k++) {
+    const f = P.flare * (k + 1) / NSL, dz = P.flareH / NSL, z0 = zFl + k * dz;
+    parts.push(g(g(simp(g(fp.offset(f, 'Round', 2, SEG))).extrude(dz)).translate([0, 0, z0])));
+    const top = k === NSL - 1 ? 1 : 0;
+    cuts.push(g(g(simp(g(ch.offset(f, 'Round', 2, SEG))).extrude(dz + top)).translate([0, 0, z0])));
+  }
+  const solid = g(Manifold.union(parts));
+  const cut = g(Manifold.union(cuts));
+  const body = g(g(solid.subtract(cut)).simplify(0.002));
+  const m = body.getMesh();
+  const np = m.numProp;
+  const vert = new Float32Array(m.vertProperties.length / np * 3);
+  for (let i = 0, j = 0; i < m.vertProperties.length; i += np, j += 3) {
+    vert[j] = m.vertProperties[i]; vert[j + 1] = m.vertProperties[i + 1]; vert[j + 2] = m.vertProperties[i + 2];
+  }
+  const tri = new Uint32Array(m.triVerts);
+  const outline = fp.toPolygons().map(p => p.map(v => [v[0], v[1]]));
+  const chanClip = g(ch.intersect(fp));
+  const channels = chanClip.toPolygons().map(p => p.map(v => [v[0], v[1]]));
+  const volume = body.volume();
+  const box = body.boundingBox();
+  for (const x of garbage) { try { x.delete(); } catch (e) { } }
+  return { mesh: { vert, tri }, outline, channels, volume, size: [box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]] };
+}
+
+
+// Pettine di prova: tre canali (slot-0.5, slot, slot+0.5) lunghi 15/20/25 mm
+function buildTester(wasm, P) {
+  const { CrossSection, Manifold } = wasm;
+  const SEG = 64, W = P.wall, B = P.base, H = P.base + P.depth;
+  const garbage = []; const g = (x) => { garbage.push(x); return x; };
+  const rect = (x0, y0, x1, y1) => g(new CrossSection([[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]]));
+  const widths = [P.slot - 0.5, P.slot, P.slot + 0.5], lens = [15, 20, 25];
+  const xs = [0]; for (const w of widths) xs.push(xs[xs.length - 1] + W + w);
+  let fp = g(CrossSection.union(widths.map((w, i) => rect(xs[i] - W / 2, 0, xs[i + 1] + W / 2, lens[i]))));
+  fp = g(g(fp.offset(2, 'Round', 2, SEG)).offset(-2, 'Round', 2, SEG));
+  fp = g(g(fp.offset(-W * 0.999, 'Round', 2, SEG)).offset(W * 0.999, 'Round', 2, SEG));
+  fp = g(fp.simplify(0.01));
+  const ch = g(CrossSection.union(widths.map((w, i) => rect(xs[i] + W / 2, -10, xs[i + 1] - W / 2, lens[i] + 10))));
+  const body = g(g(g(g(fp.extrude(H))).subtract(g(g(ch.extrude(H)).translate([0, 0, B])))).simplify(0.002));
+  const m = body.getMesh(); const np = m.numProp;
+  const vert = new Float32Array(m.vertProperties.length / np * 3);
+  for (let i = 0, j = 0; i < m.vertProperties.length; i += np, j += 3) { vert[j] = m.vertProperties[i]; vert[j + 1] = m.vertProperties[i + 1]; vert[j + 2] = m.vertProperties[i + 2]; }
+  const res = { mesh: { vert, tri: new Uint32Array(m.triVerts) }, volume: body.volume() };
+  for (const x of garbage) { try { x.delete(); } catch (e) { } }
+  return res;
+}
+
+function stlBinary(mesh, name) {
+  const { vert, tri } = mesh;
+  const n = tri.length / 3;
+  const buf = new ArrayBuffer(84 + n * 50);
+  const dv = new DataView(buf);
+  const hdr = ('Divisori cassetto - ' + name).slice(0, 79);
+  for (let i = 0; i < hdr.length; i++) dv.setUint8(i, hdr.charCodeAt(i) & 0x7f);
+  dv.setUint32(80, n, true);
+  let off = 84;
+  for (let t = 0; t < n; t++) {
+    const a = tri[3 * t] * 3, b = tri[3 * t + 1] * 3, c = tri[3 * t + 2] * 3;
+    const ux = vert[b] - vert[a], uy = vert[b + 1] - vert[a + 1], uz = vert[b + 2] - vert[a + 2];
+    const vx = vert[c] - vert[a], vy = vert[c + 1] - vert[a + 1], vz = vert[c + 2] - vert[a + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    dv.setFloat32(off, nx, true); dv.setFloat32(off + 4, ny, true); dv.setFloat32(off + 8, nz, true); off += 12;
+    for (const idx of [a, b, c]) {
+      dv.setFloat32(off, vert[idx], true); dv.setFloat32(off + 4, vert[idx + 1], true); dv.setFloat32(off + 8, vert[idx + 2], true); off += 12;
+    }
+    dv.setUint16(off, 0, true); off += 2;
+  }
+  return buf;
+}
+
+if (typeof module !== 'undefined') module.exports = { buildConnector, buildTester, stlBinary };
+
+// ===== Modello del progetto e calcoli (puro JS, nessun DOM) =====
+const TYPES_INFO = {
+  L: { name: 'Angolo L', arms: 2 }, T: { name: 'Giunto T', arms: 3 },
+  X: { name: 'Incrocio X', arms: 4 }, I: { name: 'Giunta dritta I', arms: 2 },
+};
+
+function defaultState() {
+  return {
+    v: 3,
+    drawer: { W: 720, D: 430, H: 150 },
+    board: { t: 8, h: 95, tol: 0, clear: 1 },
+    frame: false,
+    throughDefault: 'v',
+    lines: { v: [{ id: 'v1', pos: 205 }, { id: 'v2', pos: 464 }], h: [{ id: 'h1', pos: 194 }] },
+    off: {},
+    nodes: { 'n:v1:B': { gap: 19 }, 'n:v2:B': { gap: 19 } },
+    labels: { 'L|T': 'Calzini scuri', 'L|h1': 'Calzini sportivi', 'v1|T': 'Libero', 'v1|h1': 'Boxer', 'v2|T': 'Canottiere', 'v2|h1': 'Calzini fantasia' },
+    conn: {
+      slot: 7, depth: 10, base: 1.2, arm: 25, perJoint: 2,
+      wallMode: 'slicer', loops: 2, wOuter: 0.42, wInner: 0.45, layer: 0.2, wallManual: 1.6,
+      rBetween: 6, rCross: 3, rChan: 2, flare: 0.5, flareH: 1.6,
+    },
+    sheets: [{ name: 'Pannello grande', along: 420, across: 620, qty: 2 }],
+    cut: { kerf: 1, trim: 5, allowCross: true },
+    nextId: 3,
+  };
+}
+
+function emptyState() {
+  const s = defaultState();
+  s.lines = { v: [], h: [] }; s.off = {}; s.nodes = {}; s.labels = {};
+  return s;
+}
+
+function wallThickness(c) {
+  if (c.wallMode !== 'slicer') return +c.wallManual;
+  const k = c.layer * (1 - Math.PI / 4);
+  const so = c.wOuter - k, si = c.wInner - k, n = Math.max(1, Math.round(c.loops));
+  if (n === 1) return +(c.wOuter + so).toFixed(3);
+  const cn = c.wOuter / 2 + (so + si) / 2 + (n - 2) * si;
+  return +(2 * cn + si).toFixed(3);
+}
+
+function connParams(st) {
+  const c = st.conn, W = wallThickness(c);
+  return { slot: +c.slot, wall: W, base: +c.base, depth: +c.depth, arm: +c.arm, rBetween: +c.rBetween, rCross: +c.rCross, rChan: +c.rChan, rTip: W, flare: +c.flare, flareH: +c.flareH };
+}
+
+// distanza dalla parete del cassetto alla linea media della cornice
+function frameInset(st) {
+  const P = connParams(st);
+  return st.board.clear + P.slot / 2 + P.wall + P.flare;
+}
+
+function axes(st) {
+  const e = st.frame ? frameInset(st) : 0;
+  const { W, D } = st.drawer;
+  const vx = [{ id: 'L', pos: e, b: true }, ...[...st.lines.v].sort((a, b) => a.pos - b.pos), { id: 'R', pos: W - e, b: true }];
+  const hy = [{ id: 'T', pos: e, b: true }, ...[...st.lines.h].sort((a, b) => a.pos - b.pos), { id: 'B', pos: D - e, b: true }];
+  return { vx, hy, e };
+}
+
+const segKeyV = (lid, a, b) => `v:${lid}:${a}:${b}`;
+const segKeyH = (lid, a, b) => `h:${lid}:${a}:${b}`;
+const nodeKey = (vid, hid) => `n:${vid}:${hid}`;
+
+function segExists(st, line) { return !line.b || st.frame; }
+
+function analyze(st) {
+  const { vx, hy } = axes(st);
+  const t = st.board.t, tol = st.board.tol, clear = st.board.clear;
+  const nx = vx.length, ny = hy.length;
+  const segOn = (key, line) => segExists(st, line) && !st.off[key];
+  const vSeg = (i, j) => { const l = vx[i]; const k = segKeyV(l.id, hy[j].id, hy[j + 1].id); return { key: k, on: segOn(k, l), exists: segExists(st, l) }; };
+  const hSeg = (j, i) => { const l = hy[j]; const k = segKeyH(l.id, vx[i].id, vx[i + 1].id); return { key: k, on: segOn(k, l), exists: segExists(st, l) }; };
+
+  // --- segmenti
+  const segments = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny - 1; j++) {
+    const s = vSeg(i, j); if (!s.exists) continue;
+    segments.push({ ...s, o: 'v', x1: vx[i].pos, y1: hy[j].pos, x2: vx[i].pos, y2: hy[j + 1].pos, line: vx[i].id });
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx - 1; i++) {
+    const s = hSeg(j, i); if (!s.exists) continue;
+    segments.push({ ...s, o: 'h', x1: vx[i].pos, y1: hy[j].pos, x2: vx[i + 1].pos, y2: hy[j].pos, line: hy[j].id });
+  }
+
+  // --- nodi
+  const nodes = {}; const nodeList = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+    const up = j > 0 && vSeg(i, j - 1).on, down = j < ny - 1 && vSeg(i, j).on;
+    const left = i > 0 && hSeg(j, i - 1).on, right = i < nx - 1 && hSeg(j, i).on;
+    const n = up + down + left + right;
+    const key = nodeKey(vx[i].id, hy[j].id);
+    const ov = st.nodes[key] || {};
+    const wallNode = !st.frame && (i === 0 || i === nx - 1 || j === 0 || j === ny - 1);
+    let type = null;
+    if (n === 4) type = 'X';
+    else if (n === 3) type = 'T';
+    else if (n === 2) type = (up && down) || (left && right) ? 'S' : 'L';
+    else if (n === 1) type = wallNode ? 'W' : 'E';
+    const mode = ov.mode || 'auto';
+    const through = ov.through || st.throughDefault;
+    let conn = null;
+    if (type === 'X' || type === 'T' || type === 'L') conn = mode === 'none' ? null : type;
+    if (type === 'S' && mode === 'split') conn = 'I';
+    const nd = { key, i, j, x: vx[i].pos, y: hy[j].pos, up, down, left, right, n, type, mode, through, conn, wallNode, gap: ov.gap ?? clear, ov };
+    if (type === 'T') nd.bar = (left && right) ? 'h' : 'v';
+    nodes[key] = nd; if (type) nodeList.push(nd);
+  }
+  const N = (i, j) => nodes[nodeKey(vx[i].id, hy[j].id)];
+
+  // --- pezzi di cartone
+  const pieces = [];
+  const lineName = {};
+  let vi = 0, hi = 0;
+  for (const l of vx) lineName[l.id] = l.id === 'L' ? 'Fianco sx' : l.id === 'R' ? 'Fianco dx' : 'Verticale ' + (++vi);
+  for (const l of hy) lineName[l.id] = l.id === 'T' ? 'Retro' : l.id === 'B' ? 'Fronte' : 'Orizzontale ' + (++hi);
+
+  function endCoord(nd, o, side) { // side: +1 = il pezzo parte dal nodo verso +, -1 = finisce al nodo
+    const pos = o === 'v' ? nd.y : nd.x;
+    const s = side; // +1 start, -1 end
+    switch (nd.type) {
+      case 'W': {
+        const wallPos = pos; // la linea di bordo coincide con la parete (senza cornice)
+        return wallPos + s * nd.gap;
+      }
+      case 'E': return pos;
+      case 'L': return nd.through === o ? pos - s * t / 2 : pos + s * t / 2;
+      case 'T': return pos + s * t / 2; // qui la linea e' il gambo
+      case 'X': return nd.through === o ? pos : pos + s * t / 2; // non dovrebbe capitare come estremo
+      default: return pos;
+    }
+  }
+  function walkLine(o, idx) {
+    const line = o === 'v' ? vx[idx] : hy[idx];
+    if (!segExists(st, line)) return;
+    const count = o === 'v' ? ny : nx;
+    const segOnAt = (k) => o === 'v' ? vSeg(idx, k).on : hSeg(idx, k).on;
+    const nodeAt = (k) => o === 'v' ? N(idx, k) : N(k, idx);
+    let start = null, startNode = null;
+    const parts = [];
+    for (let k = 0; k < count; k++) {
+      const nd = nodeAt(k);
+      const prevOn = k > 0 && segOnAt(k - 1), nextOn = k < count - 1 && segOnAt(k);
+      const pos = o === 'v' ? nd.y : nd.x;
+      if (prevOn && nextOn) { // nodo interno al tratto
+        let brk = null;
+        if (nd.type === 'X') {
+          if (nd.through !== o) brk = 'butt'; else if (nd.mode === 'split') brk = 'center';
+        } else if (nd.type === 'T') {
+          if (nd.mode === 'split') brk = 'center';
+        } else if (nd.type === 'S') {
+          if (nd.mode === 'split') brk = 'center';
+        }
+        if (brk) {
+          const endP = brk === 'butt' ? pos - t / 2 : pos;
+          parts.push({ s: start, e: endP, n0: startNode, n1: nd });
+          start = brk === 'butt' ? pos + t / 2 : pos; startNode = nd;
+        }
+      } else if (nextOn && !prevOn) { start = endCoord(nd, o, +1); startNode = nd; }
+      else if (prevOn && !nextOn) { parts.push({ s: start, e: endCoord(nd, o, -1), n0: startNode, n1: nd }); start = null; }
+    }
+    const nm = lineName[line.id];
+    parts.forEach((p, k) => {
+      const len = p.e - p.s - tol;
+      pieces.push({
+        o, line: line.id, name: parts.length > 1 ? `${nm} · ${String.fromCharCode(97 + k)}` : nm,
+        s: p.s, e: p.e, len: Math.round(len * 10) / 10, h: st.board.h,
+        at: o === 'v' ? line.pos : line.pos,
+      });
+    });
+  }
+  for (let i = 0; i < nx; i++) walkLine('v', i);
+  for (let j = 0; j < ny; j++) walkLine('h', j);
+
+  // --- scomparti (union-find sulle celle)
+  const cw = nx - 1, chh = ny - 1;
+  const par = [...Array(cw * chh).keys()];
+  const find = (a) => par[a] === a ? a : (par[a] = find(par[a]));
+  const uni = (a, b) => { par[find(a)] = find(b); };
+  for (let j = 0; j < chh; j++) for (let i = 0; i < cw; i++) {
+    if (i < cw - 1 && !vSeg(i + 1, j).on) uni(j * cw + i, j * cw + i + 1);
+    if (j < chh - 1 && !hSeg(j + 1, i).on) uni(j * cw + i, (j + 1) * cw + i);
+  }
+  const groups = {};
+  for (let c = 0; c < cw * chh; c++) (groups[find(c)] ||= []).push(c);
+  const regions = [];
+  for (const cells of Object.values(groups)) {
+    const is = cells.map(c => c % cw), js = cells.map(c => Math.floor(c / cw));
+    const i0 = Math.min(...is), i1 = Math.max(...is), j0 = Math.min(...js), j1 = Math.max(...js);
+    const rect = cells.length === (i1 - i0 + 1) * (j1 - j0 + 1);
+    const face = (line, side, isWall) => isWall ? line.pos : line.pos + side * t / 2;
+    const xL = face(vx[i0], +1, !st.frame && i0 === 0), xR = face(vx[i1 + 1], -1, !st.frame && i1 + 1 === nx - 1);
+    const yT = face(hy[j0], +1, !st.frame && j0 === 0), yB = face(hy[j1 + 1], -1, !st.frame && j1 + 1 === ny - 1);
+    let first = cells.reduce((a, c) => (Math.floor(c / cw) < Math.floor(a / cw) || (Math.floor(c / cw) === Math.floor(a / cw) && c % cw < a % cw)) ? c : a);
+    const fi = first % cw, fj = Math.floor(first / cw);
+    const key = `${vx[fi].id}|${hy[fj].id}`;
+    let area = 0, cx = 0, cy = 0, best = null, bestA = -1;
+    for (const c of cells) {
+      const i = c % cw, j = Math.floor(c / cw);
+      const a = (vx[i + 1].pos - vx[i].pos) * (hy[j + 1].pos - hy[j].pos);
+      area += a; if (a > bestA) { bestA = a; best = [i, j]; }
+    }
+    cx = (vx[best[0]].pos + vx[best[0] + 1].pos) / 2; cy = (hy[best[1]].pos + hy[best[1] + 1].pos) / 2;
+    if (rect) { cx = (xL + xR) / 2; cy = (yT + yB) / 2; }
+    regions.push({ key, cells, rect, i0, i1, j0, j1, w: xR - xL, d: yB - yT, xL, xR, yT, yB, cx, cy, label: st.labels[key] || '' });
+  }
+  regions.sort((a, b) => a.j0 - b.j0 || a.i0 - b.i0);
+  regions.forEach((r, k) => r.n = k + 1);
+
+  // --- connettori
+  const counts = { L: 0, T: 0, X: 0, I: 0 };
+  for (const nd of nodeList) if (nd.conn) counts[nd.conn]++;
+
+  // --- avvisi
+  const warn = [];
+  const P = connParams(st);
+  const TIP = P.slot / 2 + P.arm;
+  const reach = (nd, dir) => nd && nd.conn ? (nd.conn === 'I' ? ((dir === 'h') === (nd.left || nd.right) ? TIP : 0) : TIP) : 0;
+  for (const s of segments) if (s.on) {
+    const a = s.o === 'v' ? nodes[nodeKey(s.line, hyIdAt(s.y1))] : nodes[nodeKey(vxIdAt(s.x1), s.line)];
+    const b = s.o === 'v' ? nodes[nodeKey(s.line, hyIdAt(s.y2))] : nodes[nodeKey(vxIdAt(s.x2), s.line)];
+    const L = s.o === 'v' ? s.y2 - s.y1 : s.x2 - s.x1;
+    const ra = a && a.conn ? TIP : 0, rb = b && b.conn ? TIP : 0;
+    const wa = a && a.type === 'W' ? a.gap : null, wb = b && b.type === 'W' ? b.gap : null;
+    if (ra && rb && ra + rb > L - 1) warn.push({ lvl: 'warn', msg: `Due connettori si toccano su ${lineName[s.line]} (tratto di ${L.toFixed(0)} mm, servono almeno ${(ra + rb + 1).toFixed(0)} mm). Accorcia i bracci o allontana le linee.` });
+    if (ra && wb !== null && ra > L - wb) warn.push({ lvl: 'warn', msg: `Un braccio del connettore su ${lineName[s.line]} arriva contro la parete del cassetto: accorcia i bracci a meno di ${(L - wb - P.slot / 2).toFixed(0)} mm.` });
+    if (rb && wa !== null && rb > L - wa) warn.push({ lvl: 'warn', msg: `Un braccio del connettore su ${lineName[s.line]} arriva contro la parete del cassetto: accorcia i bracci a meno di ${(L - wa - P.slot / 2).toFixed(0)} mm.` });
+  }
+  function hyIdAt(y) { return hy.find(l => Math.abs(l.pos - y) < 1e-6).id; }
+  function vxIdAt(x) { return vx.find(l => Math.abs(l.pos - x) < 1e-6).id; }
+  for (const p of pieces) if (p.len <= 0) warn.push({ lvl: 'err', msg: `${p.name}: lunghezza non valida (${p.len} mm).` });
+  const totH = st.board.h + 2 * P.base;
+  if (totH > st.drawer.H - 5) warn.push({ lvl: 'err', msg: `Divisori alti ${totH.toFixed(1)} mm con i connettori: il cassetto è alto ${st.drawer.H} mm. Abbassa l'altezza del cartone.` });
+  else if (totH > st.drawer.H - 15) warn.push({ lvl: 'warn', msg: `Restano solo ${(st.drawer.H - totH).toFixed(0)} mm sopra i divisori: verifica che il cassetto si chiuda.` });
+  if (P.slot > st.board.t) warn.push({ lvl: 'warn', msg: `La fessura (${P.slot} mm) è più larga del cartone (${st.board.t} mm): il cartone ballerà.` });
+  if (P.slot < st.board.t * 0.6) warn.push({ lvl: 'warn', msg: `La fessura (${P.slot} mm) è molto più stretta del cartone (${st.board.t} mm): dovrai schiacciarlo parecchio.` });
+  if (P.depth >= st.board.h / 2) warn.push({ lvl: 'warn', msg: 'L\'alloggio dei connettori è profondo più di metà del divisorio.' });
+  for (const r of regions) if (r.rect && (r.w < 20 || r.d < 20)) warn.push({ lvl: 'warn', msg: `Scomparto ${r.n} molto piccolo (${r.w.toFixed(0)} × ${r.d.toFixed(0)} mm).` });
+
+  return { vx, hy, segments, nodes, nodeList, pieces, regions, counts, warn, P, lineName };
+}
+
+// ===== Raggruppamento pezzi e piano di taglio =====
+function groupPieces(pieces) {
+  const g = {};
+  for (const p of pieces) {
+    const k = p.len.toFixed(1) + 'x' + p.h;
+    (g[k] ||= { len: p.len, h: p.h, qty: 0, names: [] });
+    g[k].qty++; g[k].names.push(p.name);
+  }
+  return Object.values(g).sort((a, b) => b.len - a.len);
+}
+
+function packSheets(pieces, st) {
+  const { kerf, trim, allowCross } = st.cut;
+  const h = st.board.h;
+  const inst = [];
+  for (const s of st.sheets) for (let q = 0; q < s.qty; q++) inst.push({ name: s.name + (s.qty > 1 ? ' #' + (q + 1) : ''), along: +s.along, across: +s.across, cols: [], mode: null });
+  const list = [...pieces].sort((a, b) => b.len - a.len);
+  const unplaced = [];
+  const colsFor = (sh, mode) => {
+    const L = (mode === 'along' ? sh.along : sh.across) - 2 * trim;
+    const Wd = (mode === 'along' ? sh.across : sh.along) - 2 * trim;
+    return { L, n: Math.max(0, Math.floor((Wd + kerf) / (h + kerf))) };
+  };
+  function place(p, mode) {
+    // prima prova colonne esistenti
+    for (const sh of inst) {
+      if (sh.mode !== mode) continue;
+      const { L } = colsFor(sh, mode);
+      for (const c of sh.cols) {
+        const need = p.len + (c.items.length ? kerf : 0);
+        if (c.used + need <= L + 1e-6) { c.items.push({ p, at: c.used + (c.items.length ? kerf : 0) }); c.used += need; return true; }
+      }
+    }
+    for (const sh of inst) {
+      if (sh.mode && sh.mode !== mode) continue;
+      const { L, n } = colsFor(sh, mode);
+      if (p.len > L + 1e-6 || sh.cols.length >= n) continue;
+      sh.mode = mode;
+      sh.cols.push({ used: p.len, items: [{ p, at: 0 }] });
+      return true;
+    }
+    return false;
+  }
+  for (const p of list) {
+    if (place(p, 'along')) continue;
+    if (allowCross && place(p, 'across')) { p.cross = true; continue; }
+    unplaced.push(p);
+  }
+  const used = inst.filter(s => s.cols.length);
+  const maxAlong = Math.max(0, ...st.sheets.map(s => s.along - 2 * trim));
+  return { used, unplaced, maxAlong, total: inst.length };
+}
+
+
+// ===== Operazioni di modifica =====
+function minGap(st) { return st.board.t + 4; }
+function newId(st, o) { return o + (st.nextId++); }
+
+function bounds(st, o) {
+  const { e } = axes(st);
+  const max = o === 'v' ? st.drawer.W : st.drawer.D;
+  return [e, max - e];
+}
+
+// Aggiunge una linea. range = [idA, idB] opzionale: segmenti attivi solo tra queste due linee perpendicolari.
+function addLine(st, o, pos, range) {
+  const { vx, hy } = axes(st);
+  const perp = o === 'v' ? hy : vx;      // linee perpendicolari
+  const along = o === 'v' ? vx : hy;     // linee parallele
+  // segmenti delle perpendicolari divisi dalla nuova linea: ereditano lo stato
+  const id = newId(st, o);
+  let k = 0; while (k < along.length - 1 && along[k + 1].pos < pos) k++;
+  const a = along[k], b = along[k + 1];
+  for (const pl of perp) {
+    const oldKey = o === 'v' ? segKeyH(pl.id, a.id, b.id) : segKeyV(pl.id, a.id, b.id);
+    if (st.off[oldKey]) {
+      delete st.off[oldKey];
+      st.off[o === 'v' ? segKeyH(pl.id, a.id, id) : segKeyV(pl.id, a.id, id)] = true;
+      st.off[o === 'v' ? segKeyH(pl.id, id, b.id) : segKeyV(pl.id, id, b.id)] = true;
+    }
+  }
+  st.lines[o].push({ id, pos });
+  if (range) {
+    const ia = perp.findIndex(l => l.id === range[0]), ib = perp.findIndex(l => l.id === range[1]);
+    for (let j = 0; j < perp.length - 1; j++) {
+      if (j < ia || j >= ib) st.off[o === 'v' ? segKeyV(id, perp[j].id, perp[j + 1].id) : segKeyH(id, perp[j].id, perp[j + 1].id)] = true;
+    }
+  }
+  return id;
+}
+
+function removeLine(st, id) {
+  const o = id[0] === 'v' ? 'v' : 'h';
+  const { vx, hy } = axes(st);
+  const along = o === 'v' ? vx : hy, perp = o === 'v' ? hy : vx;
+  const k = along.findIndex(l => l.id === id); if (k <= 0) return;
+  const a = along[k - 1], b = along[k + 1];
+  for (const pl of perp) {
+    const mk = (x, y) => o === 'v' ? segKeyH(pl.id, x, y) : segKeyV(pl.id, x, y);
+    const k1 = mk(a.id, id), k2 = mk(id, b.id);
+    const bothOff = st.off[k1] && st.off[k2];
+    delete st.off[k1]; delete st.off[k2];
+    if (bothOff) st.off[mk(a.id, b.id)] = true;
+  }
+  for (const key of Object.keys(st.off)) if (key.split(':')[1] === id) delete st.off[key];
+  for (const key of Object.keys(st.nodes)) if (key.split(':').includes(id)) delete st.nodes[key];
+  for (const key of Object.keys(st.labels)) if (key.split('|').includes(id)) delete st.labels[key];
+  st.lines[o] = st.lines[o].filter(l => l.id !== id);
+}
+
+function lineHasSegments(st, id) {
+  const o = id[0] === 'v' ? 'v' : 'h';
+  const { vx, hy } = axes(st);
+  const perp = o === 'v' ? hy : vx;
+  for (let j = 0; j < perp.length - 1; j++) {
+    const key = o === 'v' ? segKeyV(id, perp[j].id, perp[j + 1].id) : segKeyH(id, perp[j].id, perp[j + 1].id);
+    if (!st.off[key]) return true;
+  }
+  return false;
+}
+
+function cleanup(st) {
+  for (const o of ['v', 'h']) for (const l of [...st.lines[o]]) if (!lineHasSegments(st, l.id)) removeLine(st, l.id);
+}
+
+function moveLine(st, id, pos) {
+  const o = id[0] === 'v' ? 'v' : 'h';
+  const { vx, hy } = axes(st);
+  const along = o === 'v' ? vx : hy;
+  const k = along.findIndex(l => l.id === id);
+  const g = minGap(st);
+  const lo = along[k - 1].pos + g, hi = along[k + 1].pos - g;
+  const line = st.lines[o].find(l => l.id === id);
+  line.pos = Math.round(Math.min(hi, Math.max(lo, pos)) * 10) / 10;
+  return line.pos;
+}
+
+function toggleSeg(st, key) { if (st.off[key]) delete st.off[key]; else st.off[key] = true; }
+
+// Divide uno scomparto rettangolare in n parti uguali
+function splitRegion(st, region, o, n = 2) {
+  if (!region.rect) return false;
+  const { vx, hy } = axes(st);
+  const t = st.board.t;
+  if (o === 'v') {
+    const x0 = region.xL, x1 = region.xR, step = (x1 - x0 - (n - 1) * t) / n;
+    if (step < minGap(st)) return false;
+    for (let k = 1; k < n; k++) addLine(st, 'v', x0 + k * step + (k - 0.5) * t, [hy[region.j0].id, hy[region.j1 + 1].id]);
+  } else {
+    const y0 = region.yT, y1 = region.yB, step = (y1 - y0 - (n - 1) * t) / n;
+    if (step < minGap(st)) return false;
+    for (let k = 1; k < n; k++) addLine(st, 'h', y0 + k * step + (k - 0.5) * t, [vx[region.i0].id, vx[region.i1 + 1].id]);
+  }
+  return true;
+}
+
+// Ridimensiona uno scomparto rettangolare spostando un suo bordo interno
+function resizeRegion(st, region, o, newSize) {
+  if (!region.rect) return 'non rettangolare';
+  const { vx, hy } = axes(st);
+  const delta = newSize - (o === 'v' ? region.w : region.d);
+  const along = o === 'v' ? vx : hy;
+  const hiIdx = o === 'v' ? region.i1 + 1 : region.j1 + 1, loIdx = o === 'v' ? region.i0 : region.j0;
+  if (!along[hiIdx].b) { const want = along[hiIdx].pos + delta; const got = moveLine(st, along[hiIdx].id, want); return Math.abs(got - want) < 0.06 ? true : 'limitato dagli scomparti vicini'; }
+  if (!along[loIdx].b) { const want = along[loIdx].pos - delta; const got = moveLine(st, along[loIdx].id, want); return Math.abs(got - want) < 0.06 ? true : 'limitato dagli scomparti vicini'; }
+  return 'lo scomparto è delimitato solo dalle pareti del cassetto';
+}
+
+// Divisore intero da parete a parete
+function addFullLine(st, o) {
+  const { vx, hy } = axes(st);
+  const along = o === 'v' ? vx : hy;
+  let best = 0, bi = 0;
+  for (let k = 0; k < along.length - 1; k++) { const gp = along[k + 1].pos - along[k].pos; if (gp > best) { best = gp; bi = k; } }
+  if (best < 2 * minGap(st)) return null;
+  return addLine(st, o, (along[bi].pos + along[bi + 1].pos) / 2);
+}
+
+if (typeof module !== 'undefined') module.exports = { addLine, removeLine, cleanup, moveLine, toggleSeg, splitRegion, resizeRegion, addFullLine, minGap, defaultState, emptyState, analyze, groupPieces, packSheets, wallThickness, connParams, axes, frameInset, segKeyV, segKeyH, nodeKey, TYPES_INFO };
+
+</script>
+<script type="module">
+// ===== Interfaccia =====
+const $ = (s) => document.querySelector(s);
+const fmt = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('it-IT', { maximumFractionDigits: d });
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const COLORS = { L: 'var(--cL)', T: 'var(--cT)', X: 'var(--cX)', I: 'var(--cI)' };
+const TYPE_DESC = {
+  X: 'Incrocio X', T: 'Giunto T', L: 'Angolo L', S: 'Tratto dritto', E: 'Estremità libera', W: 'Estremità contro la parete del cassetto',
+};
+const STORE = 'divisori-cassetto-v1';
+
+let st = load() || defaultState();
+let A = null;
+let sel = null; // {k:'line'|'node'|'region', id}
+const undo = [], redo = [];
+let wasm = null;
+
+function load() { try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && s.v === 3) return s; } catch (e) { } return null; }
+function save() { try { localStorage.setItem(STORE, JSON.stringify(st)); } catch (e) { } }
+function snapshot() { undo.push(JSON.stringify(st)); if (undo.length > 80) undo.shift(); redo.length = 0; }
+function commit(fn, { snap = true } = {}) {
+  if (snap) snapshot();
+  fn && fn(st);
+  cleanup(st);
+  save();
+  renderAll();
+  invalidateResults();
+}
+function getPath(o, p) { return p.split('.').reduce((a, k) => a?.[k], o); }
+function setPath(o, p, v) { const ks = p.split('.'); const last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; }
+
+// ---------- parametri ----------
+function bindParams() {
+  document.querySelectorAll('[data-path]').forEach(el => {
+    el.addEventListener('change', () => {
+      const p = el.dataset.path;
+      let v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? parseFloat(el.value) : el.value;
+      if (el.type === 'number' && !isFinite(v)) { renderParams(); return; }
+      if (el.type === 'number' && el.min !== '' && v < +el.min) v = +el.min;
+      if (el.type === 'number' && el.max !== '' && v > +el.max) v = +el.max;
+      commit(s => {
+        setPath(s, p, v);
+        if (p === 'drawer.W' || p === 'drawer.D' || p === 'frame' || p === 'board.t') clampLines(s);
+      });
+    });
+  });
+}
+function clampLines(s) {
+  for (const o of ['v', 'h']) {
+    const ls = [...s.lines[o]].sort((a, b) => a.pos - b.pos);
+    const [lo, hi] = bounds(s, o); const g = minGap(s);
+    for (const l of ls) if (l.pos < lo + g || l.pos > hi - g) l.pos = Math.min(hi - g, Math.max(lo + g, l.pos));
+  }
+}
+function renderParams() {
+  document.querySelectorAll('[data-path]').forEach(el => {
+    if (document.activeElement === el) return;
+    const v = getPath(st, el.dataset.path);
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+  });
+  const slicer = st.conn.wallMode === 'slicer';
+  $('#wall-slicer').style.display = slicer ? '' : 'none';
+  $('#wall-manual').style.display = slicer ? 'none' : '';
+  const W = wallThickness(st.conn);
+  $('#wall-calc').textContent = slicer
+    ? `Parete ${fmt(W, 3)} mm = ${st.conn.loops} loop per lato (${2 * st.conn.loops} linee), riempimento 0%`
+    : `Parete ${fmt(W, 2)} mm`;
+  // fogli
+  const sl = $('#sheet-list');
+  sl.innerHTML = `<div class="srow shead"><span>Nome</span><span title="Lato parallelo ai canali interni del cartone">∥ canali</span><span>altro lato</span><span>pz</span><span></span></div>` +
+    st.sheets.map((s, i) => `<div class="srow">
+      <input type="text" value="${esc(s.name)}" data-sheet="${i}" data-k="name" aria-label="Nome foglio">
+      <input type="number" value="${s.along}" min="10" data-sheet="${i}" data-k="along" aria-label="Lato parallelo ai canali (mm)">
+      <input type="number" value="${s.across}" min="10" data-sheet="${i}" data-k="across" aria-label="Altro lato (mm)">
+      <input type="number" value="${s.qty}" min="0" data-sheet="${i}" data-k="qty" aria-label="Quantità">
+      <button class="small" data-delsheet="${i}" aria-label="Rimuovi foglio">✕</button></div>`).join('') +
+    `<div class="hint">Misure in mm. «∥ canali» = lato parallelo alle onde interne del cartone: le strisce vengono tagliate in quel verso, il più rigido.</div>`;
+  sl.querySelectorAll('[data-sheet]').forEach(el => el.addEventListener('change', () => commit(s => {
+    const sh = s.sheets[+el.dataset.sheet]; const k = el.dataset.k;
+    sh[k] = k === 'name' ? el.value : Math.max(0, parseFloat(el.value) || 0);
+  })));
+  sl.querySelectorAll('[data-delsheet]').forEach(el => el.addEventListener('click', () => commit(s => s.sheets.splice(+el.dataset.delsheet, 1))));
+}
+
+// ---------- editor ----------
+const svg = $('#editor');
+let view = { pad: 50, scale: 1 };
+function svgPt(evt) {
+  const p = svg.createSVGPoint(); p.x = evt.clientX; p.y = evt.clientY;
+  return p.matrixTransform(svg.getScreenCTM().inverse());
+}
+function renderEditor() {
+  const { W, D } = st.drawer; const pad = view.pad;
+  const vbW = W + 2 * pad, vbH = D + 2 * pad;
+  svg.setAttribute('viewBox', `${-pad} ${-pad} ${vbW} ${vbH}`);
+  const px = svg.clientWidth || 800;
+  view.scale = px / vbW; const u = 1 / view.scale; // 1 px in mm
+  const fs = 12 * u, fsb = 13 * u, P = A.P;
+  const t = st.board.t, o = P.slot / 2 + P.wall, TIP = P.slot / 2 + P.arm;
+  let h = '';
+  h += `<text class="axis" x="${-pad + 4 * u}" y="${-pad + 14 * u}" font-size="${fs}">Retro ↑</text>`;
+  h += `<text class="axis" x="${W / 2}" y="${D + pad - 8 * u}" font-size="${fs}" text-anchor="middle">Fronte (maniglia) · ${fmt(W, 0)} × ${fmt(D, 0)} mm</text>`;
+  h += `<rect class="drawer" x="0" y="0" width="${W}" height="${D}" rx="${3 * u}"/>`;
+  // scomparti
+  for (const r of A.regions) {
+    const isSel = sel?.k === 'region' && sel.id === r.key;
+    for (const c of r.cells) {
+      const cw = A.vx.length - 1; const i = c % cw, j = Math.floor(c / cw);
+      h += `<rect class="region${isSel ? ' sel' : ''}" data-region="${r.key}" x="${A.vx[i].pos}" y="${A.hy[j].pos}" width="${A.vx[i + 1].pos - A.vx[i].pos}" height="${A.hy[j + 1].pos - A.hy[j].pos}"/>`;
+    }
+  }
+  // guide delle linee interne
+  for (const l of st.lines.v) h += `<line class="guide" x1="${l.pos}" y1="0" x2="${l.pos}" y2="${D}"/>`;
+  for (const l of st.lines.h) h += `<line class="guide" x1="0" y1="${l.pos}" x2="${W}" y2="${l.pos}"/>`;
+  // connettori in scala reale
+  for (const nd of A.nodeList) if (nd.conn) {
+    const arms = [];
+    if (nd.up) arms.push([nd.x - o, nd.y - TIP, 2 * o, TIP + o]);
+    if (nd.down) arms.push([nd.x - o, nd.y - o, 2 * o, TIP + o]);
+    if (nd.left) arms.push([nd.x - TIP, nd.y - o, TIP + o, 2 * o]);
+    if (nd.right) arms.push([nd.x - o, nd.y - o, TIP + o, 2 * o]);
+    h += `<g class="conn" fill="${COLORS[nd.conn]}">` + arms.map(a => `<rect x="${a[0]}" y="${a[1]}" width="${a[2]}" height="${a[3]}" rx="${Math.min(o, 2)}"/>`).join('') + `</g>`;
+  }
+  // segmenti
+  for (const s of A.segments) {
+    const hitW = Math.max(t, 14 * u);
+    if (s.on) h += `<line class="seg-on" x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}" stroke-width="${t}"/>`;
+    else h += `<line class="seg-off" x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}"/>`;
+    // il tratto cliccabile esclude le zone dei nodi
+    const sh = 9 * u;
+    const [x1, y1, x2, y2] = s.o === 'v' ? [s.x1, s.y1 + sh, s.x2, s.y2 - sh] : [s.x1 + sh, s.y1, s.x2 - sh, s.y2];
+    h += `<line class="hit" data-seg="${s.key}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${hitW}"><title>${s.on ? 'Clic per togliere questo tratto' : 'Clic per rimettere questo tratto'}</title></line>`;
+  }
+  // etichette scomparti
+  for (const r of A.regions) {
+    const name = r.label || `Scomparto ${r.n}`;
+    const dims = r.rect ? `${fmt(r.w, 0)} × ${fmt(r.d, 0)}` : 'forma irregolare';
+    const maxChars = Math.max(4, Math.floor((r.rect ? r.w : 120) / (7.2 * u)));
+    const nm = name.length > maxChars ? name.slice(0, maxChars - 1) + '…' : name;
+    h += `<text class="rl" x="${r.cx}" y="${r.cy - 3 * u}" font-size="${fsb}" text-anchor="middle">${esc(nm)}</text>`;
+    h += `<text class="rd" x="${r.cx}" y="${r.cy + 13 * u}" font-size="${fs}" text-anchor="middle">${dims}</text>`;
+  }
+  // nodi
+  for (const nd of A.nodeList) {
+    const isSel = sel?.k === 'node' && sel.id === nd.key;
+    const col = nd.conn ? COLORS[nd.conn] : 'var(--ink3)';
+    const r = (nd.conn ? 8 : 5) * u;
+    const mark = nd.mode !== 'auto' || nd.ov.through || nd.ov.gap !== undefined;
+    h += `<g class="node${isSel ? ' sel' : ''}" data-node="${nd.key}"><circle cx="${nd.x}" cy="${nd.y}" r="${r}" fill="${col}"/>` +
+      (nd.conn ? `<text x="${nd.x}" y="${nd.y + 4 * u}" font-size="${11 * u}" text-anchor="middle">${nd.conn}</text>` : '') +
+      (mark ? `<circle cx="${nd.x + 7 * u}" cy="${nd.y - 7 * u}" r="${2.5 * u}" fill="var(--sel)"/>` : '') +
+      `<title>${TYPE_DESC[nd.type]}${nd.conn ? ' · connettore ' + nd.conn : ''}</title></g>`;
+  }
+  // maniglie
+  for (const l of st.lines.v) {
+    const isSel = sel?.k === 'line' && sel.id === l.id;
+    h += `<rect class="handle${isSel ? ' sel' : ''}" data-handle="${l.id}" x="${l.pos - 9 * u}" y="${-pad + 26 * u}" width="${18 * u}" height="${14 * u}" rx="${4 * u}"><title>Trascina per spostare · clic per selezionare</title></rect>`;
+    h += `<text class="htxt" x="${l.pos + 12 * u}" y="${-pad + 37 * u}" font-size="${10.5 * u}">${fmt(l.pos, 0)}</text>`;
+  }
+  for (const l of st.lines.h) {
+    const isSel = sel?.k === 'line' && sel.id === l.id;
+    h += `<rect class="handle${isSel ? ' sel' : ''}" data-handle="${l.id}" x="${-pad + 6 * u}" y="${l.pos - 7 * u}" width="${18 * u}" height="${14 * u}" rx="${4 * u}"><title>Trascina per spostare · clic per selezionare</title></rect>`;
+    h += `<text class="htxt" x="${-pad + 15 * u}" y="${l.pos + 20 * u}" font-size="${10.5 * u}" text-anchor="middle">${fmt(l.pos, 0)}</text>`;
+  }
+  svg.innerHTML = h;
+}
+
+let drag = null;
+svg.addEventListener('pointerdown', (e) => {
+  const hd = e.target.closest('[data-handle]');
+  if (hd) {
+    const id = hd.dataset.handle;
+    drag = { id, moved: false, start: svgPt(e), snap: JSON.stringify(st) };
+    svg.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+});
+svg.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const p = svgPt(e);
+  const o = drag.id[0];
+  const d = o === 'v' ? p.x - drag.start.x : p.y - drag.start.y;
+  if (!drag.moved && Math.abs(d) * view.scale < 3) return;
+  drag.moved = true;
+  moveLine(st, drag.id, o === 'v' ? p.x : p.y);
+  sel = { k: 'line', id: drag.id };
+  A = analyze(st); renderEditor(); renderInspector(); renderSummary();
+});
+svg.addEventListener('pointerup', (e) => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.moved) { undo.push(d.snap); redo.length = 0; save(); invalidateResults(); renderAll(); }
+  else { sel = { k: 'line', id: d.id }; renderAll(); }
+});
+svg.addEventListener('click', (e) => {
+  if (e.target.closest('[data-handle]')) return;
+  const sg = e.target.closest('[data-seg]');
+  if (sg) { commit(s => toggleSeg(s, sg.dataset.seg)); return; }
+  const nd = e.target.closest('[data-node]');
+  if (nd) { sel = { k: 'node', id: nd.dataset.node }; renderAll(); return; }
+  const rg = e.target.closest('[data-region]');
+  if (rg) { sel = { k: 'region', id: rg.dataset.region }; renderAll(); return; }
+  sel = null; renderAll();
+});
+
+// ---------- ispettore ----------
+function lineLabel(id) { return A.lineName[id] || id; }
+function renderInspector() {
+  const el = $('#inspector');
+  if (sel?.k === 'region') {
+    const r = A.regions.find(x => x.key === sel.id);
+    if (!r) { sel = null; return renderInspector(); }
+    el.innerHTML = `<p class="insp-title">Scomparto ${r.n}</p>
+      <div class="f"><label for="i-name">Nome</label><input id="i-name" type="text" value="${esc(r.label)}" placeholder="es. Calzini" style="grid-column:2"></div>
+      ${r.rect ? `
+      <div class="f"><label for="i-w">Larghezza netta (mm)</label><input id="i-w" type="number" step="1" value="${fmt(r.w, 1).replace(',', '.')}"></div>
+      <div class="f"><label for="i-d">Profondità netta (mm)</label><input id="i-d" type="number" step="1" value="${fmt(r.d, 1).replace(',', '.')}"></div>
+      <div class="hint">Le misure nette sono tra le facce del cartone. Cambiandole si sposta un divisore vicino.</div>
+      <p class="insp-title" style="margin-top:12px">Dividi questo scomparto</p>
+      <div class="row"><label class="hint" for="i-n">in</label><select id="i-n" style="width:64px">${[2, 3, 4, 5, 6].map(n => `<option>${n}</option>`).join('')}</select>
+      <button id="i-splitv">‖ verticalmente</button><button id="i-splith">═ orizzontalmente</button></div>`
+        : `<div class="msg warn">Scomparto non rettangolare: rimetti un tratto per dividerlo, oppure togline altri per unirlo ai vicini.</div>`}
+      <div id="i-msg"></div>
+      <p class="hint" style="margin-top:10px">Per unirlo a uno scomparto vicino, clicca il tratto di cartone in comune.</p>`;
+    $('#i-name').addEventListener('change', (e) => commit(s => { if (e.target.value.trim()) s.labels[r.key] = e.target.value.trim(); else delete s.labels[r.key]; }));
+    if (r.rect) {
+      const rs = (o, v) => { let res; commit(s => { res = resizeRegion(s, r, o, v); }); if (res !== true) { $('#i-msg').innerHTML = `<div class="msg warn">Non posso: ${res}.</div>`; } };
+      $('#i-w').addEventListener('change', e => rs('v', parseFloat(e.target.value)));
+      $('#i-d').addEventListener('change', e => rs('h', parseFloat(e.target.value)));
+      const sp = (o) => { const n = +$('#i-n').value; let ok; commit(s => { ok = splitRegion(s, r, o, n); }); if (!ok) $('#i-msg').innerHTML = `<div class="msg warn">Lo scomparto è troppo piccolo per ${n} parti.</div>`; };
+      $('#i-splitv').addEventListener('click', () => sp('v'));
+      $('#i-splith').addEventListener('click', () => sp('h'));
+    }
+    return;
+  }
+  if (sel?.k === 'line') {
+    const o = sel.id[0]; const l = st.lines[o]?.find(x => x.id === sel.id);
+    if (!l) { sel = null; return renderInspector(); }
+    el.innerHTML = `<p class="insp-title">${lineLabel(l.id)}</p>
+      <div class="f"><label for="i-pos">Posizione (mm)</label><input id="i-pos" type="number" step="0.5" value="${l.pos}"></div>
+      <div class="hint">Asse del cartone, misurato dalla parete ${o === 'v' ? 'sinistra' : 'del retro'} del cassetto.</div>
+      <div class="row"><button id="i-all">Attiva tutto il divisore</button><button id="i-del">Elimina divisore</button></div>`;
+    $('#i-pos').addEventListener('change', e => commit(s => moveLine(s, l.id, parseFloat(e.target.value))));
+    $('#i-del').addEventListener('click', () => { commit(s => removeLine(s, l.id)); sel = null; renderAll(); });
+    $('#i-all').addEventListener('click', () => commit(s => { for (const k of Object.keys(s.off)) if (k.split(':')[1] === l.id) delete s.off[k]; }));
+    return;
+  }
+  if (sel?.k === 'node') {
+    const nd = A.nodes[sel.id];
+    if (!nd || !nd.type) { sel = null; return renderInspector(); }
+    const canThrough = nd.type === 'X' || nd.type === 'L';
+    const canSplit = nd.type === 'X' || nd.type === 'T' || nd.type === 'S';
+    const hasConnType = ['X', 'T', 'L'].includes(nd.type);
+    let html = `<p class="insp-title">${TYPE_DESC[nd.type]}</p>`;
+    if (nd.conn) html += `<div class="tags"><span class="tag" style="background:${COLORS[nd.conn]}">Connettore ${nd.conn} × ${st.conn.perJoint}</span></div>`;
+    if (hasConnType || nd.type === 'S') {
+      html += `<div class="f" style="margin-top:10px"><label for="i-mode">Connettore</label><select id="i-mode">
+        <option value="auto"${nd.mode === 'auto' ? ' selected' : ''}>${hasConnType ? 'automatico (' + nd.type + ')' : 'nessuno (cartone intero)'}</option>
+        ${hasConnType ? `<option value="none"${nd.mode === 'none' ? ' selected' : ''}>nessun connettore</option>` : ''}
+        ${canSplit ? `<option value="split"${nd.mode === 'split' ? ' selected' : ''}>${nd.type === 'S' ? 'giunta I: spezza il cartone qui' : 'spezza qui il cartone passante'}</option>` : ''}
+      </select></div>`;
+      if (nd.type === 'S') html += `<div class="hint">Utile quando un pezzo è più lungo del foglio di cartone: lo divide in due e aggiunge un connettore dritto.</div>`;
+      if (nd.type === 'T') html += `<div class="hint">Nel T passa intero il cartone della barra (${nd.bar === 'h' ? 'orizzontale' : 'verticale'}); il gambo ci arriva contro.</div>`;
+    }
+    if (canThrough) {
+      html += `<p class="hint" style="margin:10px 0 2px">Quale cartone passa intero?</p><div class="radio">
+        <label><input type="radio" name="thr" value="v"${nd.through === 'v' ? ' checked' : ''}> verticale</label>
+        <label><input type="radio" name="thr" value="h"${nd.through === 'h' ? ' checked' : ''}> orizzontale</label></div>`;
+    }
+    if (nd.type === 'W') {
+      html += `<div class="f"><label for="i-gap">Distanza dalla parete (mm)</label><input id="i-gap" type="number" min="0" step="0.5" value="${nd.gap}"></div>
+        <div class="hint">Se il foglio è più corto del cassetto, aumenta questa distanza per accorciare il pezzo.</div>`;
+    }
+    if (nd.type === 'E') html += `<div class="hint">Il cartone finisce qui senza appoggio. Va bene per mezze pareti, ma non è bloccato.</div>`;
+    if (nd.mode !== 'auto' || nd.ov.through || nd.ov.gap !== undefined) html += `<div class="row"><button id="i-reset">Ripristina automatico</button></div>`;
+    el.innerHTML = html;
+    const upd = (fn) => commit(s => { s.nodes[nd.key] = s.nodes[nd.key] || {}; fn(s.nodes[nd.key]); if (!Object.keys(s.nodes[nd.key]).length) delete s.nodes[nd.key]; });
+    $('#i-mode')?.addEventListener('change', e => upd(n => { if (e.target.value === 'auto') delete n.mode; else n.mode = e.target.value; }));
+    el.querySelectorAll('input[name=thr]').forEach(r => r.addEventListener('change', e => upd(n => { if (e.target.value === st.throughDefault) delete n.through; else n.through = e.target.value; })));
+    $('#i-gap')?.addEventListener('change', e => upd(n => { const v = parseFloat(e.target.value); if (!isFinite(v) || v === st.board.clear) delete n.gap; else n.gap = Math.max(0, v); }));
+    $('#i-reset')?.addEventListener('click', () => commit(s => delete s.nodes[nd.key]));
+    return;
+  }
+  el.innerHTML = `<p class="insp-title">Come si usa</p><ul class="tips">
+    <li><b>Clic su uno scomparto</b> per dargli un nome, ridimensionarlo o dividerlo.</li>
+    <li><b>Clic su un tratto di cartone</b> per toglierlo e unire due scomparti. Clic sul tratteggio per rimetterlo.</li>
+    <li><b>Trascina le maniglie</b> sul bordo per spostare un divisore.</li>
+    <li><b>Clic su un nodo</b> per cambiare il connettore, scegliere quale cartone passa intero o spezzare un pezzo troppo lungo.</li>
+    <li>Le misure nel disegno sono <b>nette</b>, tra le facce del cartone.</li></ul>`;
+}
+
+// ---------- riepilogo ----------
+function renderSummary() {
+  const c = A.counts, per = st.conn.perJoint;
+  const groups = groupPieces(A.pieces);
+  const pack = packSheets(A.pieces.map(p => ({ ...p })), st);
+  const types = Object.entries(c).filter(([, n]) => n > 0);
+  let h = `<h2>Riepilogo</h2><div class="stats">
+    <div class="stat"><b>${A.regions.length}</b><span>scomparti</span></div>
+    <div class="stat"><b>${types.reduce((a, [, n]) => a + n * per, 0)}</b><span>connettori da stampare</span></div>
+    <div class="stat"><b>${A.pieces.length}</b><span>pezzi di cartone</span></div>
+    <div class="stat"><b>${groups.length}</b><span>misure diverse</span></div></div>`;
+  h += `<div class="tags">${types.map(([k, n]) => `<span class="tag" style="background:${COLORS[k]}">${k}: ${n} giunt${n > 1 ? 'i' : 'o'} → ${n * per} pz</span>`).join('') || '<span class="hint">Nessun connettore</span>'}</div>`;
+  const msgs = [...A.warn];
+  if (pack.unplaced.length) msgs.push({ lvl: 'err', msg: `${pack.unplaced.length} pezz${pack.unplaced.length > 1 ? 'i non entrano' : 'o non entra'} nei fogli: ${pack.unplaced.map(p => `${p.name} (${fmt(p.len)} mm)`).join(', ')}. Lungo i canali il massimo è ${fmt(pack.maxAlong, 0)} mm: aggiungi fogli, spezza il pezzo a un nodo (giunta) o accorcialo dalla parete.` });
+  else if (A.pieces.length) msgs.push({ lvl: 'ok', msg: `Tutti i pezzi entrano in ${pack.used.length} fogl${pack.used.length > 1 ? 'i' : 'io'} su ${pack.total}${pack.used.some(s => s.mode === 'across') ? ' (qualcuno nel verso contrario ai canali)' : ''}.` });
+  h += msgs.map(w => `<div class="msg ${w.lvl}">${esc(w.msg)}</div>`).join('');
+  $('#summary').innerHTML = h;
+}
+
+function renderAll() {
+  A = analyze(st);
+  renderParams(); renderEditor(); renderInspector(); renderSummary();
+  $('#b-undo').disabled = !undo.length; $('#b-redo').disabled = !redo.length;
+}
+
+// ---------- risultati ----------
+function invalidateResults() {
+  const r = $('#results');
+  if (!r.hidden && !r.querySelector('.stale')) r.insertAdjacentHTML('afterbegin', `<div class="msg warn stale" style="margin:0 0 12px">Il progetto è cambiato: premi di nuovo «Conferma progetto e genera STL» per aggiornare i risultati.</div>`);
+}
+
+function drawMesh(canvas, mesh) {
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const Wc = canvas.width = 460 * dpr, Hc = canvas.height = 300 * dpr;
+  const { vert, tri } = mesh;
+  const ay = -0.7, ax = 0.95; // rotazioni
+  const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+  const n = vert.length / 3, P = new Float32Array(n * 3);
+  let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+  for (let i = 0; i < n; i++) {
+    let x = vert[3 * i], y = vert[3 * i + 1], z = vert[3 * i + 2];
+    const x1 = x * cy - y * sy, y1 = x * sy + y * cy;
+    const y2 = y1 * cx - z * sx, z2 = y1 * sx + z * cx;
+    P[3 * i] = x1; P[3 * i + 1] = -z2; P[3 * i + 2] = y2;
+    minx = Math.min(minx, x1); maxx = Math.max(maxx, x1); miny = Math.min(miny, -z2); maxy = Math.max(maxy, -z2);
+  }
+  const s = Math.min((Wc * 0.86) / (maxx - minx), (Hc * 0.86) / (maxy - miny));
+  const ox = Wc / 2 - s * (minx + maxx) / 2, oy = Hc / 2 - s * (miny + maxy) / 2;
+  const order = [];
+  for (let t = 0; t < tri.length / 3; t++) {
+    const a = tri[3 * t], b = tri[3 * t + 1], c = tri[3 * t + 2];
+    order.push([t, P[3 * a + 2] + P[3 * b + 2] + P[3 * c + 2]]);
+  }
+  order.sort((p, q) => q[1] - p[1]);
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  for (const [t] of order) {
+    const a = tri[3 * t] * 3, b = tri[3 * t + 1] * 3, c = tri[3 * t + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+    const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    if (nz > 0) continue; // faccia posteriore
+    const li = Math.max(0, -(nx * -0.35 + ny * -0.75 + nz * -0.55));
+    const k = 0.35 + 0.65 * li;
+    const base = dark ? [120, 190, 170] : [47, 111, 98];
+    ctx.fillStyle = `rgb(${base.map(v => Math.round(v * k + (dark ? 10 : 60) * (1 - k))).join(',')})`;
+    ctx.beginPath();
+    ctx.moveTo(ox + s * P[a], oy + s * P[a + 1]); ctx.lineTo(ox + s * P[b], oy + s * P[b + 1]); ctx.lineTo(ox + s * P[c], oy + s * P[c + 1]);
+    ctx.closePath(); ctx.fill(); ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.6; ctx.stroke();
+  }
+}
+
+function download(name, data, mime = 'application/octet-stream') {
+  const url = URL.createObjectURL(new Blob([data], { type: mime }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function sheetSVG(sh, st) {
+  const { trim, kerf } = st.cut; const h = st.board.h;
+  const Wd = sh.across, Ht = sh.along; // disegno: lato "across" orizzontale, canali in verticale
+  const sc = 300 / Math.max(Wd, Ht);
+  let s = `<svg viewBox="-4 -4 ${Wd * sc + 8} ${Ht * sc + 26}" role="img" aria-label="Piano di taglio ${esc(sh.name)}">`;
+  s += `<rect x="0" y="0" width="${Wd * sc}" height="${Ht * sc}" fill="var(--bg)" stroke="var(--ink3)" stroke-width="1"/>`;
+  for (let x = 6; x < Wd * sc; x += 6) s += `<line x1="${x}" y1="0" x2="${x}" y2="${Ht * sc}" stroke="var(--line)" stroke-width="0.6"/>`;
+  sh.cols.forEach((c, ci) => {
+    for (const it of c.items) {
+      let x, y, w, hh;
+      if (sh.mode === 'along') { x = trim + ci * (h + kerf); y = trim + it.at; w = h; hh = it.p.len; }
+      else { y = trim + ci * (h + kerf); x = trim + it.at; hh = h; w = it.p.len; }
+      s += `<rect x="${x * sc}" y="${y * sc}" width="${w * sc}" height="${hh * sc}" fill="var(--acc-bg)" stroke="var(--acc)" stroke-width="1" rx="2"/>`;
+      const cxp = (x + w / 2) * sc, cyp = (y + hh / 2) * sc;
+      const rot = sh.mode === 'along' ? ` transform="rotate(-90 ${cxp} ${cyp})"` : '';
+      s += `<text x="${cxp}" y="${cyp + 4}" font-size="11" text-anchor="middle" fill="var(--acc)" font-weight="600"${rot}>${fmt(it.p.len)}</text>`;
+    }
+  });
+  s += `<text x="0" y="${Ht * sc + 16}" font-size="11" fill="var(--ink2)">${fmt(sh.across, 0)} × ${fmt(sh.along, 0)} mm · righe sottili = verso dei canali${sh.mode === 'across' ? ' · pezzi messi di traverso' : ''}</text></svg>`;
+  return s;
+}
+
+async function confirmAndGenerate() {
+  A = analyze(st);
+  const errs = A.warn.filter(w => w.lvl === 'err');
+  const res = $('#results'); res.hidden = false;
+  res.innerHTML = `<div class="card"><h2>Genero i connettori…</h2><p class="hint">Qualche secondo, tutto nel browser.</p></div>`;
+  res.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!wasm) { try { await enginePromise; } catch (e) { } }
+  const P = connParams(st), per = st.conn.perJoint;
+  const used = Object.entries(A.counts).filter(([, n]) => n > 0).map(([k]) => k);
+  const groups = groupPieces(A.pieces);
+  const pack = packSheets(A.pieces.map(p => ({ ...p })), st);
+  const built = {};
+  if (wasm) {
+    for (const k of used) { await new Promise(r => setTimeout(r, 0)); built[k] = buildConnector(wasm, k, P); }
+  }
+  const tag = `s${P.slot}_w${P.wall.toFixed(2)}`;
+  let h = '';
+  if (errs.length) h += `<div class="card">${errs.map(w => `<div class="msg err">${esc(w.msg)}</div>`).join('')}</div>`;
+  // connettori
+  h += `<div class="card"><h2>1 · Connettori da stampare</h2>`;
+  if (!used.length) h += `<p class="hint">Questo progetto non usa connettori.</p>`;
+  else if (!wasm) h += `<div class="msg err">Il motore 3D non si è caricato (serve la connessione per scaricarlo la prima volta). Le quantità sono comunque queste: ${used.map(k => `${k} × ${A.counts[k] * per}`).join(', ')}.</div>`;
+  else {
+    h += `<div class="conn-grid">` + used.map(k => {
+      const b = built[k];
+      return `<div class="conn-card"><canvas data-prev="${k}" width="460" height="300"></canvas>
+        <h3>${TYPES_INFO[k].name}</h3>
+        <div class="big">× ${A.counts[k] * per}</div>
+        <div class="meta">${A.counts[k]} giunt${A.counts[k] > 1 ? 'i' : 'o'} × ${per} · ${fmt(b.size[0])} × ${fmt(b.size[1])} × ${fmt(b.size[2])} mm · ~${fmt(b.volume / 1000 * 1.24, 1)} g PLA l'uno</div>
+        <div class="row"><button data-dl="${k}">Scarica STL</button></div></div>`;
+    }).join('') + `</div>
+      <div class="row" style="margin-top:12px"><button id="dl-all" class="primary">Scarica tutti gli STL</button><button id="dl-tester">Scarica il tester della fessura</button></div>
+      <p class="hint">Ogni file contiene un pezzo: in Bambu Studio / PrusaSlicer importalo e moltiplicalo per la quantità indicata. Stampa con le fessure verso l'alto, senza supporti. Impostazioni: ${st.conn.wallMode === 'slicer' ? `wall loops ${st.conn.loops}, larghezze parete ${st.conn.wOuter}/${st.conn.wInner} mm, layer ${st.conn.layer} mm, ` : ''}riempimento 0%, generatore pareti «classic», almeno ${Math.ceil(P.base / (st.conn.layer || 0.2))} strati pieni sotto.</p>
+      <p class="hint">Il tester ha tre canali da ${fmt(P.slot - 0.5)}, ${fmt(P.slot)} e ${fmt(P.slot + 0.5)} mm (lunghi 15, 20 e 25 mm): prova il cartone e scegli la fessura che lo tiene senza schiacciarlo troppo.</p>`;
+  }
+  h += `</div>`;
+  // pezzi
+  const totLen = A.pieces.reduce((a, p) => a + p.len, 0);
+  h += `<div class="card"><h2>2 · Pezzi di cartone</h2>
+    <table><thead><tr><th>Misura (lunghezza × altezza)</th><th>Quantità</th><th>Dove va</th></tr></thead><tbody>` +
+    groups.map(g => `<tr><td class="num"><b>${fmt(g.len)} × ${fmt(g.h, 0)} mm</b></td><td class="num">× ${g.qty}</td><td>${g.names.map(esc).join(', ')}</td></tr>`).join('') +
+    `</tbody></table><p class="hint">Totale ${A.pieces.length} pezzi, ${fmt(totLen / 1000, 2)} m di striscia alta ${st.board.h} mm. Le lunghezze tengono già conto dello spessore del cartone (${st.board.t} mm), del gioco dalle pareti e dell'accorciamento impostato. Taglia le testate a squadra.</p></div>`;
+  // fogli
+  h += `<div class="card"><h2>3 · Piano di taglio</h2>`;
+  if (pack.unplaced.length) h += `<div class="msg err">Non entrano nei fogli: ${pack.unplaced.map(p => `${esc(p.name)} (${fmt(p.len)} mm)`).join(', ')}.</div>`;
+  h += pack.used.length ? `<div class="sheets">${pack.used.map(sh => `<div class="sheet"><h3>${esc(sh.name)}</h3>${sheetSVG(sh, st)}</div>`).join('')}</div>
+    <p class="hint">Strisce alte ${st.board.h} mm, rifilo ${st.cut.trim} mm sui bordi, ${st.cut.kerf} mm tra un taglio e l'altro. Le strisce seguono il verso dei canali del cartone, il più rigido.</p>` : `<p class="hint">Nessun foglio usato.</p>`;
+  h += `<div class="row"><button id="b-print">Stampa o salva in PDF</button><button id="b-csv">Scarica lista pezzi (CSV)</button></div></div>`;
+  res.innerHTML = h;
+  // eventi
+  res.querySelectorAll('canvas[data-prev]').forEach(cv => drawMesh(cv, built[cv.dataset.prev].mesh));
+  res.querySelectorAll('[data-dl]').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.dl; download(`Connettore_${k}_${tag}.stl`, stlBinary(built[k].mesh, 'Connettore ' + k));
+  }));
+  $('#dl-all')?.addEventListener('click', async () => {
+    for (const k of used) { download(`Connettore_${k}_${tag}.stl`, stlBinary(built[k].mesh, 'Connettore ' + k)); await new Promise(r => setTimeout(r, 400)); }
+  });
+  $('#dl-tester')?.addEventListener('click', () => {
+    const tb = buildTester(wasm, P); download(`Tester_fessura_${fmt(P.slot - 0.5)}-${fmt(P.slot)}-${fmt(P.slot + 0.5)}.stl`.replace(/,/g, '.'), stlBinary(tb.mesh, 'Tester fessura'));
+  });
+  $('#b-print').addEventListener('click', () => window.print());
+  $('#b-csv').addEventListener('click', () => {
+    const rows = [['lunghezza_mm', 'altezza_mm', 'quantita', 'dove']].concat(groups.map(g => [g.len, g.h, g.qty, g.names.join(' / ')]));
+    download('pezzi_cartone.csv', rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n'), 'text/csv');
+  });
+}
+
+// ---------- pulsanti ----------
+$('#b-addv').addEventListener('click', () => { let id; commit(s => { id = addFullLine(s, 'v'); }); if (id) { sel = { k: 'line', id }; renderAll(); } });
+$('#b-addh').addEventListener('click', () => { let id; commit(s => { id = addFullLine(s, 'h'); }); if (id) { sel = { k: 'line', id }; renderAll(); } });
+$('#b-undo').addEventListener('click', doUndo);
+$('#b-redo').addEventListener('click', doRedo);
+function doUndo() { if (!undo.length) return; redo.push(JSON.stringify(st)); st = JSON.parse(undo.pop()); save(); sel = null; renderAll(); invalidateResults(); }
+function doRedo() { if (!redo.length) return; undo.push(JSON.stringify(st)); st = JSON.parse(redo.pop()); save(); sel = null; renderAll(); invalidateResults(); }
+$('#b-example').addEventListener('click', () => { snapshot(); st = defaultState(); sel = null; save(); renderAll(); invalidateResults(); });
+$('#b-new').addEventListener('click', () => { snapshot(); const keep = st; st = emptyState(); st.drawer = { ...keep.drawer }; st.board = { ...keep.board }; st.conn = { ...keep.conn }; st.sheets = JSON.parse(JSON.stringify(keep.sheets)); st.cut = { ...keep.cut }; sel = null; save(); renderAll(); invalidateResults(); });
+$('#b-add-sheet').addEventListener('click', () => commit(s => s.sheets.push({ name: 'Foglio', along: 400, across: 600, qty: 1 })));
+$('#b-export').addEventListener('click', () => download('progetto-divisori.json', JSON.stringify(st, null, 2), 'application/json'));
+$('#b-import').addEventListener('click', () => $('#f-import').click());
+$('#f-import').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const s = JSON.parse(await f.text()); if (s.v !== 3 || !s.lines) throw 0; snapshot(); st = Object.assign(defaultState(), s); sel = null; save(); renderAll(); invalidateResults(); }
+  catch (err) { alert('File di progetto non valido.'); }
+  e.target.value = '';
+});
+$('#b-confirm').addEventListener('click', confirmAndGenerate);
+document.addEventListener('keydown', (e) => {
+  const inField = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inField) { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !inField) { e.preventDefault(); doRedo(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && !inField && sel?.k === 'line') { e.preventDefault(); commit(s => removeLine(s, sel.id)); sel = null; renderAll(); }
+  else if (e.key === 'Escape') { sel = null; renderAll(); }
+});
+new ResizeObserver(() => { if (A) renderEditor(); }).observe($('#editor-wrap'));
+
+// ---------- motore 3D ----------
+const MANIFOLD_URLS = ['./vendor/manifold.js', 'https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js'];
+const enginePromise = (async () => {
+  for (const url of MANIFOLD_URLS) {
+    try {
+      const mod = await import(url);
+      const w = await mod.default(); w.setup();
+      wasm = w; $('#engine-status').textContent = 'Motore 3D pronto.'; return w;
+    } catch (e) { /* prova il successivo */ }
+  }
+  $('#engine-status').textContent = 'Motore 3D non disponibile: controlla la connessione e ricarica la pagina.';
+  throw new Error('manifold non caricato');
+})();
+enginePromise.catch(() => { });
+
+bindParams();
+renderAll();
+
+</script>
+</body>
+</html>
